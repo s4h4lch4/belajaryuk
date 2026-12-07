@@ -7,6 +7,9 @@ export interface Env {
   APP_NAME?: string;
   APP_URL?: string;
   ADMIN_EMAIL?: string;
+  BREVO_API_KEY?: string;
+  EMAIL_FROM?: string;
+  EMAIL_FROM_NAME?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
 }

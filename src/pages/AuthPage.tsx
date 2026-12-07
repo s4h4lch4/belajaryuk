@@ -12,13 +12,37 @@ export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) 
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendMsg, setResendMsg] = useState('');
+  const [resending, setResending] = useState(false);
   const navigate = useNavigate();
 
   const savedRef = getSavedReferralCode();
 
+  const handleResend = async () => {
+    if (!email.trim()) return;
+    setResending(true);
+    setResendMsg('');
+    try {
+      const res = await authClient.sendVerificationEmail({
+        email: email.trim(),
+        callbackURL: `${window.location.origin}/hub`,
+      });
+      if (res.error) {
+        throw new Error(res.error.message || 'Gagal mengirim ulang email verifikasi.');
+      }
+      setResendMsg('Email verifikasi baru sudah dikirim. Cek Inbox atau folder Spam/Promosi.');
+    } catch (err) {
+      setResendMsg(err instanceof Error ? err.message : 'Gagal mengirim ulang email.');
+    } finally {
+      setResending(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setResendMsg('');
     setLoading(true);
     try {
       if (mode === 'register') {
@@ -26,10 +50,18 @@ export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) 
           name: name.trim(),
           email: email.trim(),
           password,
+          callbackURL: `${window.location.origin}/hub`,
           ...(savedRef ? { referredByCode: savedRef } : {}),
         } as Parameters<typeof authClient.signUp.email>[0]);
         if (res.error) {
           throw new Error(res.error.message || 'Gagal mendaftar akun.');
+        }
+
+        // If server requires email verification, no active session token is returned yet
+        const hasToken = Boolean((res.data as { token?: string | null } | null)?.token);
+        if (!hasToken) {
+          setNeedsVerification(true);
+          return;
         }
       } else {
         const res = await authClient.signIn.email({
@@ -37,7 +69,13 @@ export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) 
           password,
         });
         if (res.error) {
-          throw new Error(res.error.message || 'Email atau kata sandi salah.');
+          const msg = res.error.message || 'Email atau kata sandi salah.';
+          if (msg.toLowerCase().includes('verified') || res.error.status === 403) {
+            setNeedsVerification(true);
+            setError('Email kamu belum diverifikasi. Silakan klik tautan verifikasi di inbox atau kirim ulang email verifikasi.');
+            return;
+          }
+          throw new Error(msg);
         }
       }
       await onRefreshMe();
@@ -63,116 +101,164 @@ export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) 
         </Link>
 
         <div className="card-surface p-6 sm:p-8 bg-white">
-          <h1 className="text-2xl font-bold text-[#25221e]">
-            {mode === 'register' ? 'Buat Akun BelajarYuk' : 'Masuk ke BelajarYuk'}
-          </h1>
-          <p className="mt-1.5 text-sm text-[#4a4743]">
-            {mode === 'register'
-              ? 'Daftar untuk mengakses tryout gratis, materi dasar, dan catatan progres belajarmu.'
-              : 'Lanjutkan latihan tryout CAT, materi, dan jadwal flashcard kamu.'}
-          </p>
+          {needsVerification ? (
+            <div className="space-y-4">
+              <h1 className="text-2xl font-bold text-[#25221e]">Cek Inbox Email Kamu</h1>
+              <p className="text-sm text-[#4a4743] leading-relaxed">
+                Kami telah mengirim tautan verifikasi ke <strong className="text-[#25221e]">{email}</strong>. Klik tombol verifikasi di email tersebut untuk mengaktifkan akun dan langsung masuk ke BelajarYuk.
+              </p>
+              <p className="text-xs text-[#625f5c]">
+                Belum menemukan emailnya? Periksa folder <strong>Spam</strong> atau <strong>Promosi</strong>, lalu klik tombol kirim ulang di bawah jika masih belum masuk.
+              </p>
 
-          {mode === 'register' && savedRef && (
-            <div className="mt-4 rounded-lg bg-[#ebf5f0] border border-[#cde7dc] px-3.5 py-2.5 text-xs font-medium text-[#0f766e]">
-              Kode referral <span className="font-mono-num font-bold">{savedRef}</span> terdeteksi dan otomatis tersimpan untuk diskon checkout.
-            </div>
-          )}
+              {error && (
+                <div className="rounded-lg bg-[#fef2f2] border border-[#fecaca] px-3.5 py-2.5 text-xs text-[#b91c1c]" role="alert">
+                  {error}
+                </div>
+              )}
 
-          {error && (
-            <div className="mt-4 rounded-lg bg-[#fef2f2] border border-[#fecaca] px-3.5 py-2.5 text-sm text-[#b91c1c]" role="alert">
-              {error}
-            </div>
-          )}
+              {resendMsg && (
+                <div className="rounded-lg bg-[#ebf5f0] border border-[#cde7dc] px-3.5 py-2.5 text-xs font-medium text-[#0f766e]">
+                  {resendMsg}
+                </div>
+              )}
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            {mode === 'register' && (
-              <div>
-                <label htmlFor="auth-name" className="block text-sm font-medium text-[#25221e] mb-1.5">
-                  Nama Lengkap
-                </label>
-                <input
-                  id="auth-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Nama lengkap kamu"
-                  className="input-field"
-                />
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="auth-email" className="block text-sm font-medium text-[#25221e] mb-1.5">
-                Alamat Email
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="email@contoh.com"
-                className="input-field"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="auth-password" className="block text-sm font-medium text-[#25221e] mb-1.5">
-                Kata Sandi
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 6 karakter"
-                className="input-field"
-              />
-            </div>
-
-            <button type="submit" disabled={loading} className="btn-primary w-full">
-              {loading
-                ? 'Memproses...'
-                : mode === 'register'
-                ? 'Daftar Sekarang'
-                : 'Masuk ke Akun'}
-            </button>
-          </form>
-
-          <div className="mt-6 pt-5 border-t border-[#e4e4e4] text-center text-sm text-[#4a4743]">
-            {mode === 'register' ? (
-              <>
-                Sudah punya akun?{' '}
+              <div className="pt-2 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  disabled={resending}
+                  onClick={handleResend}
+                  className="btn-primary w-full text-sm"
+                >
+                  {resending ? 'Mengirim ulang...' : 'Kirim Ulang Email Verifikasi'}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
+                    setNeedsVerification(false);
                     setMode('login');
                     setError('');
                   }}
-                  className="font-semibold text-[#0f66ae] hover:underline"
+                  className="btn-secondary w-full text-sm"
                 >
-                  Masuk di sini
+                  Kembali ke Halaman Masuk
                 </button>
-              </>
-            ) : (
-              <>
-                Belum punya akun?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('register');
-                    setError('');
-                  }}
-                  className="font-semibold text-[#0f66ae] hover:underline"
-                >
-                  Buat akun gratis
+              </div>
+            </div>
+          ) : (
+            <>
+              <h1 className="text-2xl font-bold text-[#25221e]">
+                {mode === 'register' ? 'Buat Akun BelajarYuk' : 'Masuk ke BelajarYuk'}
+              </h1>
+              <p className="mt-1.5 text-sm text-[#4a4743]">
+                {mode === 'register'
+                  ? 'Daftar untuk mengakses tryout gratis, materi dasar, dan catatan progres belajarmu.'
+                  : 'Lanjutkan latihan tryout CAT, materi, dan jadwal flashcard kamu.'}
+              </p>
+
+              {mode === 'register' && savedRef && (
+                <div className="mt-4 rounded-lg bg-[#ebf5f0] border border-[#cde7dc] px-3.5 py-2.5 text-xs font-medium text-[#0f766e]">
+                  Kode referral <span className="font-mono-num font-bold">{savedRef}</span> terdeteksi dan otomatis tersimpan untuk diskon checkout.
+                </div>
+              )}
+
+              {error && (
+                <div className="mt-4 rounded-lg bg-[#fef2f2] border border-[#fecaca] px-3.5 py-2.5 text-sm text-[#b91c1c]" role="alert">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+                {mode === 'register' && (
+                  <div>
+                    <label htmlFor="auth-name" className="block text-sm font-medium text-[#25221e] mb-1.5">
+                      Nama Lengkap
+                    </label>
+                    <input
+                      id="auth-name"
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Nama lengkap kamu"
+                      className="input-field"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="auth-email" className="block text-sm font-medium text-[#25221e] mb-1.5">
+                    Alamat Email
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="email@contoh.com"
+                    className="input-field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="auth-password" className="block text-sm font-medium text-[#25221e] mb-1.5">
+                    Kata Sandi
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="input-field"
+                  />
+                </div>
+
+                <button type="submit" disabled={loading} className="btn-primary w-full">
+                  {loading
+                    ? 'Memproses...'
+                    : mode === 'register'
+                    ? 'Daftar Sekarang'
+                    : 'Masuk ke Akun'}
                 </button>
-              </>
-            )}
-          </div>
+              </form>
+
+              <div className="mt-6 pt-5 border-t border-[#e4e4e4] text-center text-sm text-[#4a4743]">
+                {mode === 'register' ? (
+                  <>
+                    Sudah punya akun?{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('login');
+                        setError('');
+                      }}
+                      className="font-semibold text-[#0f66ae] hover:underline"
+                    >
+                      Masuk di sini
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Belum punya akun?{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('register');
+                        setError('');
+                      }}
+                      className="font-semibold text-[#0f66ae] hover:underline"
+                    >
+                      Buat akun gratis
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

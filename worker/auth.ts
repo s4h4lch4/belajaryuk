@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { Env } from './env';
 import { getDb } from './db';
 import * as schema from './db/schema';
+import { sendVerificationEmailBrevo } from './lib/email';
 
 export function createAuth(env: Env, requestUrl?: string) {
   const db = getDb(env.DB);
@@ -33,6 +34,24 @@ export function createAuth(env: Env, requestUrl?: string) {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 6,
+      requireEmailVerification: Boolean(env.BREVO_API_KEY),
+    },
+    emailVerification: {
+      sendOnSignUp: Boolean(env.BREVO_API_KEY),
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: async ({ user: targetUser, url }) => {
+        if (!env.BREVO_API_KEY) return;
+        const fromEmail = env.EMAIL_FROM || env.ADMIN_EMAIL || 'noreply@belajaryuk.com';
+        const fromName = env.EMAIL_FROM_NAME || 'BelajarYuk';
+        await sendVerificationEmailBrevo({
+          apiKey: env.BREVO_API_KEY,
+          fromEmail,
+          fromName,
+          toEmail: targetUser.email,
+          toName: targetUser.name,
+          verificationUrl: url,
+        });
+      },
     },
     socialProviders,
     user: {
