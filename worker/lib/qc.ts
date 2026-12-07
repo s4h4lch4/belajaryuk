@@ -24,8 +24,11 @@ export const STANDARD_SUB_TOPICS = new Set<string>([
 
 const SUB_TOPIC_ALIASES: Record<string, string> = {
   'Figural - Analogi': 'TIU - Figural Analogi',
+  'Figural - Analogi Gambar': 'TIU - Figural Analogi',
   'Figural - Ketidaksamaan': 'TIU - Figural Ketidaksamaan',
+  'Figural - Ketidaksamaan Gambar': 'TIU - Figural Ketidaksamaan',
   'Figural - Serial': 'TIU - Figural Serial',
+  'Figural - Serial Gambar': 'TIU - Figural Serial',
   'TKP - Teknologi Informasi dan Komunikasi': 'TKP - TIK',
   'TKP - Anti-Radikalisme': 'TKP - Anti Radikalisme',
 };
