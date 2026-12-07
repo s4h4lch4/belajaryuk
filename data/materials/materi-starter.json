@@ -1,0 +1,61 @@
+{
+  "program_slug": "cpns-skd-2026",
+  "category": "TWK",
+  "materials": [
+    {
+      "slug": "twk-pilar-negara-uud-1945",
+      "category": "TWK",
+      "sub_topic": "TWK - Pilar Negara",
+      "order_index": 1,
+      "title": "Pasal-Pasal Kunci UUD 1945 yang Sering Keluar di SKD",
+      "summary": "Rangkuman pasal krusial UUD 1945 mulai dari kedaulatan rakyat, negara hukum, HAM, hingga kebudayaan nasional.",
+      "estimated_minutes": 8,
+      "is_free": true,
+      "key_points": [
+        "Pasal 1 ayat (2): Kedaulatan berada di tangan rakyat dan dilaksanakan menurut UUD.",
+        "Pasal 1 ayat (3): Negara Indonesia adalah negara hukum.",
+        "Pasal 18B ayat (2): Negara mengakui dan menghormati kesatuan masyarakat hukum adat.",
+        "Pasal 28A-28J: Rumpun pasal Hak Asasi Manusia (HAM) yang sering diuji lewat studi kasus."
+      ],
+      "content_md": "## 1. Bentuk Negara dan Kedaulatan\nPasal 1 UUD 1945 adalah fondasi paling sering diuji pada soal TWK studi kasus.\n\n### Pasal 1 UUD 1945\n- **Ayat (1):** Negara Indonesia ialah Negara Kesatuan yang berbentuk Republik.\n- **Ayat (2):** Kedaulatan berada di tangan rakyat dan dilaksanakan menurut Undang-Undang Dasar.\n- **Ayat (3):** Negara Indonesia adalah negara hukum (tidak boleh ada penegakan hukum tebang pilih).\n\n## 2. Pasal HAM yang Sering Tertukar\nPeserta SKD sering tertukar antara Pasal 28C, 28D, dan 28F. Gunakan kata kunci berikut:\n\n### Pasal 28B ayat (2)\nFokus pada **hak anak** atas kelangsungan hidup, tumbuh kembang, dan perlindungan dari kekerasan atau diskriminasi.\n\n### Pasal 28C ayat (1)\nFokus pada **pengembangan diri** melalui pendidikan serta manfaat ilmu pengetahuan dan teknologi.\n\n### Pasal 28F\nFokus pada **komunikasi dan memperoleh informasi** publik melalui segala saluran yang tersedia.\n\n## 3. Kebudayaan dan Masyarakat Adat\n- **Pasal 18B ayat (2):** Perlindungan masyarakat hukum adat beserta hak ulayatnya.\n- **Pasal 32 ayat (1):** Kewajiban negara memajukan kebudayaan nasional Indonesia.",
+      "image_svg": null,
+      "image_url": null
+    },
+    {
+      "slug": "tiu-deret-angka-pola-cepat",
+      "category": "TIU",
+      "sub_topic": "TIU - Deret Angka",
+      "order_index": 2,
+      "title": "Strategi 30 Detik Mengenali Pola Deret Angka TIU",
+      "summary": "Cara cepat membedakan deret bertingkat, deret kuadrat, dan deret selang-seling tanpa membuang waktu CAT.",
+      "estimated_minutes": 7,
+      "is_free": true,
+      "key_points": [
+        "Selalu cek selisih tingkat pertama dulu sebelum menebak pola perkalian.",
+        "Jika selisihnya 4, 9, 16, 25, itu adalah pola kuadrat (2², 3², 4², 5²).",
+        "Jika angka melonjak tajam (misal 7 ke 17 ke 47 ke 137), uji pola kali lalu tambah/kurang."
+      ],
+      "content_md": "## 1. Urutan Pengecekan Cepat\nDalam ujian CAT 100 menit, idealnya 1 soal deret selesai dalam 30 hingga 45 detik.\n\n### Langkah 1: Hitung Selisih Berurutan\nContoh: `2, 7, 16, 29, 46, ...`\nSelisihnya adalah `+5, +9, +13, +17` (selisih tingkat kedua konstan `+4`). Maka selisih berikutnya `+21`, hasil `46 + 21 = 67`.\n\n### Langkah 2: Cek Pola Kuadrat atau Kubik\nContoh: `6, 10, 19, 35, 60, ...`\nSelisihnya `+4, +9, +16, +25` yaitu `2², 3², 4², 5²`. Berikutnya `+6² = +36`, hasil `96`.\n\n## 2. Pola Kombinasi Operasi\nJika angka naik cepat, uji perkalian sederhana (`×2` atau `×3`) diikuti penjumlahan atau pengurangan konstan.\nContoh: `7, 17, 47, 137, 407, ...` memiliki pola `× 3 − 4`.",
+      "image_svg": null,
+      "image_url": null
+    },
+    {
+      "slug": "tkp-pelayanan-publik-skor-5",
+      "category": "TKP",
+      "sub_topic": "TKP - Pelayanan Publik",
+      "order_index": 3,
+      "title": "Kunci Memilih Opsi Skor 5 pada Soal TKP Pelayanan Publik",
+      "summary": "Pola jawaban skor tertinggi TKP untuk kasus antrean, warga disabilitas, kendala teknis, dan pengaduan resmi.",
+      "estimated_minutes": 6,
+      "is_free": true,
+      "key_points": [
+        "Utamakan solusi nyata yang tetap patuh prosedur, bukan sekadar minta maaf atau menolak.",
+        "Untuk warga rentan (lansia, disabilitas, ibu hamil), berikan pendampingan aktif tanpa melanggar kerahasiaan data.",
+        "Saat sistem error atau listrik padam, tawarkan jalur manual dan kepastian waktu penyelesaian."
+      ],
+      "content_md": "## 1. Prinsip Dasar Skor 5 Pelayanan Publik\nSoal TKP tidak memiliki jawaban bernilai 0, namun perbedaan skor 5 dan 4 sangat menentukan kelulusan Passing Grade 166.\n\n### Rumus Cek 3 Unsur Skor 5\n1. **Solutif segera:** Masalah warga terbantu hari itu juga (atau ada solusi sementara yang sah).\n2. **Sesuai prosedur:** Tidak melanggar aturan atau memotong hak antrean warga lain secara sepihak.\n3. **Perbaikan sistem:** Bila ada keluhan atau celah, disertai usulan perbaikan ke atasan.\n\n## 2. Jebakan Opsi Skor 4\nOpsi skor 4 biasanya terlihat sopan dan ramah, tetapi **pasif** (misalnya hanya meminta warga menunggu atau menyuruh datang besok tanpa solusi hari ini).",
+      "image_svg": null,
+      "image_url": null
+    }
+  ]
+}

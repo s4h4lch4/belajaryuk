@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "belajaryuk",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-04-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "belajaryuk-db",
+      "database_id": "104470b3-532e-47b4-a020-a747c6b5ec3b",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "vars": {
+    "APP_NAME": "BelajarYuk",
+    "APP_URL": "http://localhost:5173"
+  }
+}

@@ -1,0 +1,603 @@
+import { Hono } from 'hono';
+import { asc, desc, eq } from 'drizzle-orm';
+import type { Env } from '../env';
+import { getDb } from '../db';
+import {
+  user,
+  programs,
+  programWaitlists,
+  tryoutPackages,
+  questions,
+  materials,
+  flashcardDecks,
+  flashcards,
+  products,
+  coupons,
+  orders,
+  userEntitlements,
+  appSettings,
+  affiliates,
+  affiliateCommissions,
+  affiliateWithdrawals,
+} from '../db/schema';
+import { getSessionUser } from '../auth';
+import { generateId } from '../lib/helpers';
+import { approveOrderById } from '../lib/order-approval';
+import {
+  validateTryoutPackageJson,
+  validateMaterialsJson,
+  validateFlashcardsJson,
+} from '../lib/qc';
+
+export const adminRoute = new Hono<{ Bindings: Env }>();
+
+// Admin guard middleware
+adminRoute.use('*', async (c, next) => {
+  const currentUser = await getSessionUser(c.env, c.req.raw);
+  if (!currentUser) return c.json({ error: 'Unauthorized' }, 401);
+  if (currentUser.role !== 'admin') return c.json({ error: 'Akses khusus Admin.' }, 403);
+  await next();
+});
+
+// 1. Overview Dashboard
+adminRoute.get('/overview', async (c) => {
+  const db = getDb(c.env.DB);
+  const allUsers = await db.select().from(user);
+  const allOrders = await db.select().from(orders);
+  const allPackages = await db.select().from(tryoutPackages);
+  const allMaterials = await db.select().from(materials);
+  const allDecks = await db.select().from(flashcardDecks);
+  const allCommissions = await db.select().from(affiliateCommissions);
+  const allWithdrawals = await db.select().from(affiliateWithdrawals);
+  const allWaitlists = await db.select().from(programWaitlists);
+  const allPrograms = await db.select().from(programs);
+
+  const paidOrders = allOrders.filter((o) => o.status === 'paid');
+  const totalRevenue = paidOrders.reduce((s, o) => s + o.finalAmount, 0);
+  const pendingVerificationCount = allOrders.filter((o) => o.status === 'pending_verification').length;
+  const totalEarnedComm = allCommissions.reduce((s, r) => s + r.commissionAmount, 0);
+  const totalPaidWithdraw = allWithdrawals.filter((w) => w.status === 'paid').reduce((s, w) => s + w.amount, 0);
+
+  const waitlistByProgram = allPrograms
+    .filter((p) => p.status === 'coming_soon')
+    .map((p) => ({
+      programId: p.id,
+      title: p.title,
+      count: allWaitlists.filter((w) => w.programId === p.id).length,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  return c.json({
+    metrics: {
+      totalUsers: allUsers.length,
+      totalRevenue,
+      paidOrdersCount: paidOrders.length,
+      pendingVerificationCount,
+      packagesCount: allPackages.length,
+      materialsCount: allMaterials.length,
+      decksCount: allDecks.length,
+      affiliateOwed: Math.max(0, totalEarnedComm - totalPaidWithdraw),
+      pendingWithdrawalsCount: allWithdrawals.filter((w) => w.status === 'pending').length,
+    },
+    waitlistByProgram,
+  });
+});
+
+// 2. Orders Management (ACC 1-klik & Reject)
+adminRoute.get('/orders', async (c) => {
+  const db = getDb(c.env.DB);
+  const allOrders = await db.select().from(orders).orderBy(desc(orders.createdAt));
+  const allUsers = await db.select().from(user);
+  const allProds = await db.select().from(products);
+  const uMap = new Map(allUsers.map((u) => [u.id, u]));
+  const pMap = new Map(allProds.map((p) => [p.id, p]));
+
+  return c.json({
+    orders: allOrders.map((o) => ({
+      ...o,
+      userName: uMap.get(o.userId)?.name || '-',
+      userEmail: uMap.get(o.userId)?.email || '-',
+      productName: pMap.get(o.productId)?.name || '-',
+      productType: pMap.get(o.productId)?.type || '-',
+      proofUrl: o.proofKey && o.proofKey.startsWith('data:image/') ? o.proofKey : null,
+    })),
+  });
+});
+
+adminRoute.post('/orders/:orderId/approve', async (c) => {
+  const db = getDb(c.env.DB);
+  const adminUser = await getSessionUser(c.env, c.req.raw);
+  const orderId = c.req.param('orderId');
+
+  const res = await approveOrderById(db, orderId, adminUser?.id || 'admin');
+  if (!res.ok) return c.json({ error: res.error || 'Gagal menyetujui order.' }, 404);
+  return c.json(res);
+});
+
+adminRoute.post('/orders/:orderId/reject', async (c) => {
+  const db = getDb(c.env.DB);
+  const orderId = c.req.param('orderId');
+  const body = await c.req.json<{ reason?: string }>().catch(() => ({} as { reason?: string }));
+
+  await db
+    .update(orders)
+    .set({
+      status: 'rejected',
+      rejectReason: body.reason?.trim() || 'Bukti transfer tidak sesuai dengan nominal kode unik.',
+      updatedAt: Date.now(),
+    })
+    .where(eq(orders.id, orderId));
+
+  return c.json({ ok: true });
+});
+
+// 3. Tryout Packages: List, Validate QC, Import JSON, Update Meta
+adminRoute.get('/packages', async (c) => {
+  const db = getDb(c.env.DB);
+  const rows = await db.select().from(tryoutPackages).orderBy(asc(tryoutPackages.packageNumber));
+  return c.json({ packages: rows });
+});
+
+adminRoute.post('/packages/validate', async (c) => {
+  const payload = await c.req.json().catch(() => null);
+  const result = validateTryoutPackageJson(payload);
+  return c.json({
+    valid: result.valid,
+    issues: result.issues,
+    summary: result.summary,
+  });
+});
+
+adminRoute.post('/packages/import', async (c) => {
+  const db = getDb(c.env.DB);
+  const body = await c.req.json<{
+    payload: unknown;
+    isFree?: boolean;
+    price?: number;
+    status?: 'draft' | 'published';
+  }>();
+
+  const check = validateTryoutPackageJson(body.payload);
+  if (!check.valid || !check.normalized) {
+    return c.json({ error: 'Validasi QC gagal. Perbaiki error terlebih dahulu.', issues: check.issues }, 400);
+  }
+
+  const pkgData = check.normalized;
+  const now = Date.now();
+  const [existing] = await db
+    .select()
+    .from(tryoutPackages)
+    .where(eq(tryoutPackages.packageNumber, pkgData.package_number))
+    .limit(1);
+
+  const packageId = existing?.id || `pkg-skd-${String(pkgData.package_number).padStart(2, '0')}`;
+
+  if (existing) {
+    await db
+      .update(tryoutPackages)
+      .set({
+        title: pkgData.package_title,
+        difficultyTier: pkgData.difficulty_tier,
+        questionCount: pkgData.questions.length,
+        isFree: typeof body.isFree === 'boolean' ? body.isFree : existing.isFree,
+        price: typeof body.price === 'number' ? body.price : existing.price,
+        status: body.status || existing.status,
+        updatedAt: now,
+      })
+      .where(eq(tryoutPackages.id, packageId));
+  } else {
+    await db.insert(tryoutPackages).values({
+      id: packageId,
+      programSlug: 'cpns-skd-2026',
+      packageNumber: pkgData.package_number,
+      title: pkgData.package_title,
+      category: pkgData.category,
+      difficultyTier: pkgData.difficulty_tier,
+      durationMinutes: 100,
+      questionCount: pkgData.questions.length,
+      isFree: typeof body.isFree === 'boolean' ? body.isFree : pkgData.package_number === 1,
+      price: typeof body.price === 'number' ? body.price : 15000,
+      status: body.status || 'published',
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  for (const q of pkgData.questions) {
+    await db
+      .insert(questions)
+      .values({
+        id: `${packageId}-q${String(q.number).padStart(3, '0')}`,
+        packageId,
+        number: q.number,
+        category: q.category,
+        subTopic: q.sub_topic,
+        difficulty: q.difficulty,
+        question: q.question,
+        imageSvg: q.image_svg ?? null,
+        imageUrl: q.image_url ?? null,
+        optionsJson: JSON.stringify(q.options),
+        explanation: q.explanation,
+      })
+      .onConflictDoUpdate({
+        target: [questions.packageId, questions.number],
+        set: {
+          category: q.category,
+          subTopic: q.sub_topic,
+          difficulty: q.difficulty,
+          question: q.question,
+          imageSvg: q.image_svg ?? null,
+          imageUrl: q.image_url ?? null,
+          optionsJson: JSON.stringify(q.options),
+          explanation: q.explanation,
+        },
+      });
+  }
+
+  return c.json({ ok: true, packageId, importedQuestions: pkgData.questions.length, warnings: check.issues });
+});
+
+adminRoute.patch('/packages/:packageId', async (c) => {
+  const db = getDb(c.env.DB);
+  const packageId = c.req.param('packageId');
+  const body = await c.req.json<{ status?: string; isFree?: boolean; price?: number; difficultyTier?: string }>();
+
+  const updates: Record<string, unknown> = { updatedAt: Date.now() };
+  if (body.status) updates.status = body.status;
+  if (typeof body.isFree === 'boolean') updates.isFree = body.isFree;
+  if (typeof body.price === 'number') updates.price = body.price;
+  if (body.difficultyTier) updates.difficultyTier = body.difficultyTier;
+
+  await db.update(tryoutPackages).set(updates).where(eq(tryoutPackages.id, packageId));
+  return c.json({ ok: true });
+});
+
+// 4. Materials JSON Uploader & Management
+adminRoute.get('/materials', async (c) => {
+  const db = getDb(c.env.DB);
+  const rows = await db.select().from(materials).orderBy(asc(materials.category), asc(materials.orderIndex));
+  return c.json({ materials: rows });
+});
+
+adminRoute.post('/materials/import', async (c) => {
+  const db = getDb(c.env.DB);
+  const payload = await c.req.json().catch(() => null);
+  const check = validateMaterialsJson(payload);
+  if (!check.valid || !check.normalized) {
+    return c.json({ error: 'Validasi JSON Materi gagal.', issues: check.issues }, 400);
+  }
+
+  const now = Date.now();
+  let count = 0;
+  for (const m of check.normalized.materials) {
+    await db
+      .insert(materials)
+      .values({
+        id: generateId('mat'),
+        programSlug: check.normalized.program_slug || 'cpns-skd-2026',
+        slug: m.slug,
+        category: m.category,
+        subTopic: m.sub_topic,
+        orderIndex: m.order_index || 1,
+        title: m.title,
+        summary: m.summary,
+        estimatedMinutes: m.estimated_minutes || 8,
+        isFree: Boolean(m.is_free),
+        keyPointsJson: JSON.stringify(m.key_points || []),
+        contentMd: m.content_md,
+        imageSvg: m.image_svg ?? null,
+        imageUrl: m.image_url ?? null,
+        status: m.status || 'published',
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: materials.slug,
+        set: {
+          category: m.category,
+          subTopic: m.sub_topic,
+          orderIndex: m.order_index || 1,
+          title: m.title,
+          summary: m.summary,
+          estimatedMinutes: m.estimated_minutes || 8,
+          isFree: Boolean(m.is_free),
+          keyPointsJson: JSON.stringify(m.key_points || []),
+          contentMd: m.content_md,
+          imageSvg: m.image_svg ?? null,
+          imageUrl: m.image_url ?? null,
+          status: m.status || 'published',
+          updatedAt: now,
+        },
+      });
+    count++;
+  }
+
+  return c.json({ ok: true, importedCount: count, issues: check.issues });
+});
+
+adminRoute.patch('/materials/:materialId', async (c) => {
+  const db = getDb(c.env.DB);
+  const materialId = c.req.param('materialId');
+  const body = await c.req.json<{ status?: string; isFree?: boolean }>();
+  const updates: Record<string, unknown> = { updatedAt: Date.now() };
+  if (body.status) updates.status = body.status;
+  if (typeof body.isFree === 'boolean') updates.isFree = body.isFree;
+  await db.update(materials).set(updates).where(eq(materials.id, materialId));
+  return c.json({ ok: true });
+});
+
+// 5. Flashcards JSON Uploader & Management
+adminRoute.get('/flashcards', async (c) => {
+  const db = getDb(c.env.DB);
+  const decks = await db.select().from(flashcardDecks).orderBy(asc(flashcardDecks.category), asc(flashcardDecks.orderIndex));
+  const cards = await db.select({ deckId: flashcards.deckId }).from(flashcards);
+  const countMap = new Map<string, number>();
+  for (const card of cards) {
+    countMap.set(card.deckId, (countMap.get(card.deckId) || 0) + 1);
+  }
+  return c.json({
+    decks: decks.map((d) => ({ ...d, cardCount: countMap.get(d.id) || 0 })),
+  });
+});
+
+adminRoute.post('/flashcards/import', async (c) => {
+  const db = getDb(c.env.DB);
+  const payload = await c.req.json().catch(() => null);
+  const check = validateFlashcardsJson(payload);
+  if (!check.valid || !check.normalized) {
+    return c.json({ error: 'Validasi JSON Flashcard gagal.', issues: check.issues }, 400);
+  }
+
+  const now = Date.now();
+  let deckCount = 0;
+  let cardCount = 0;
+
+  for (const d of check.normalized.decks) {
+    const [existing] = await db.select().from(flashcardDecks).where(eq(flashcardDecks.slug, d.slug)).limit(1);
+    const deckId = existing?.id || generateId('deck');
+
+    if (existing) {
+      await db
+        .update(flashcardDecks)
+        .set({
+          category: d.category,
+          subTopic: d.sub_topic,
+          orderIndex: d.order_index || 1,
+          title: d.title,
+          description: d.description,
+          isFree: Boolean(d.is_free),
+          status: d.status || 'published',
+          updatedAt: now,
+        })
+        .where(eq(flashcardDecks.id, deckId));
+    } else {
+      await db.insert(flashcardDecks).values({
+        id: deckId,
+        programSlug: check.normalized.program_slug || 'cpns-skd-2026',
+        slug: d.slug,
+        category: d.category,
+        subTopic: d.sub_topic,
+        orderIndex: d.order_index || 1,
+        title: d.title,
+        description: d.description,
+        isFree: Boolean(d.is_free),
+        status: d.status || 'published',
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    for (const card of d.cards) {
+      await db
+        .insert(flashcards)
+        .values({
+          id: generateId('fc'),
+          deckId,
+          number: card.number,
+          difficulty: card.difficulty || 'medium',
+          front: card.front,
+          back: card.back,
+          hint: card.hint ?? null,
+          imageSvg: card.image_svg ?? null,
+          imageUrl: card.image_url ?? null,
+        })
+        .onConflictDoUpdate({
+          target: [flashcards.deckId, flashcards.number],
+          set: {
+            difficulty: card.difficulty || 'medium',
+            front: card.front,
+            back: card.back,
+            hint: card.hint ?? null,
+            imageSvg: card.image_svg ?? null,
+            imageUrl: card.image_url ?? null,
+          },
+        });
+      cardCount++;
+    }
+    deckCount++;
+  }
+
+  return c.json({ ok: true, importedDecks: deckCount, importedCards: cardCount, issues: check.issues });
+});
+
+adminRoute.patch('/flashcards/:deckId', async (c) => {
+  const db = getDb(c.env.DB);
+  const deckId = c.req.param('deckId');
+  const body = await c.req.json<{ status?: string; isFree?: boolean }>();
+  const updates: Record<string, unknown> = { updatedAt: Date.now() };
+  if (body.status) updates.status = body.status;
+  if (typeof body.isFree === 'boolean') updates.isFree = body.isFree;
+  await db.update(flashcardDecks).set(updates).where(eq(flashcardDecks.id, deckId));
+  return c.json({ ok: true });
+});
+
+// 6. Affiliates & Withdrawals Management
+adminRoute.get('/affiliates', async (c) => {
+  const db = getDb(c.env.DB);
+  const rows = await db.select().from(affiliates).orderBy(desc(affiliates.createdAt));
+  const users = await db.select().from(user);
+  const uMap = new Map(users.map((u) => [u.id, u]));
+  const comms = await db.select().from(affiliateCommissions);
+  const wds = await db.select().from(affiliateWithdrawals).orderBy(desc(affiliateWithdrawals.createdAt));
+
+  return c.json({
+    affiliates: rows.map((a) => {
+      const earned = comms.filter((cm) => cm.affiliateId === a.id).reduce((s, cm) => s + cm.commissionAmount, 0);
+      return {
+        ...a,
+        userName: uMap.get(a.userId)?.name || '-',
+        userEmail: uMap.get(a.userId)?.email || '-',
+        totalEarned: earned,
+      };
+    }),
+    withdrawals: wds.map((w) => {
+      const aff = rows.find((a) => a.id === w.affiliateId);
+      return {
+        ...w,
+        affiliateCode: aff?.code || '-',
+        userEmail: aff ? uMap.get(aff.userId)?.email || '-' : '-',
+      };
+    }),
+  });
+});
+
+adminRoute.patch('/affiliates/:affiliateId', async (c) => {
+  const db = getDb(c.env.DB);
+  const affiliateId = c.req.param('affiliateId');
+  const body = await c.req.json<{
+    status?: string;
+    commissionRate?: number;
+    buyerDiscountType?: string;
+    buyerDiscountValue?: number;
+  }>();
+
+  const updates: Record<string, unknown> = { updatedAt: Date.now() };
+  if (body.status) updates.status = body.status;
+  if (typeof body.commissionRate === 'number') updates.commissionRate = Math.max(0, Math.min(80, body.commissionRate));
+  if (body.buyerDiscountType) updates.buyerDiscountType = body.buyerDiscountType;
+  if (typeof body.buyerDiscountValue === 'number') updates.buyerDiscountValue = Math.max(0, body.buyerDiscountValue);
+
+  await db.update(affiliates).set(updates).where(eq(affiliates.id, affiliateId));
+  return c.json({ ok: true });
+});
+
+adminRoute.post('/withdrawals/:withdrawalId/process', async (c) => {
+  const db = getDb(c.env.DB);
+  const withdrawalId = c.req.param('withdrawalId');
+  const body = await c.req.json<{ status: 'paid' | 'rejected'; transferRef?: string; adminNote?: string }>();
+
+  await db
+    .update(affiliateWithdrawals)
+    .set({
+      status: body.status,
+      transferRef: body.transferRef?.trim() || null,
+      adminNote: body.adminNote?.trim() || null,
+      processedAt: Date.now(),
+    })
+    .where(eq(affiliateWithdrawals.id, withdrawalId));
+
+  return c.json({ ok: true });
+});
+
+// 7. Settings (QRIS upload + defaults), Products, Coupons, Users
+adminRoute.get('/settings', async (c) => {
+  const db = getDb(c.env.DB);
+  const rows = await db.select().from(appSettings);
+  const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const allProducts = await db.select().from(products).orderBy(asc(products.orderIndex));
+  const allCoupons = await db.select().from(coupons).orderBy(desc(coupons.createdAt));
+  const allUsers = await db.select().from(user).orderBy(desc(user.createdAt));
+
+  return c.json({
+    settings,
+    products: allProducts,
+    coupons: allCoupons,
+    users: allUsers.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      streakCount: u.streakCount,
+      createdAt: u.createdAt,
+    })),
+  });
+});
+
+adminRoute.post('/settings', async (c) => {
+  const db = getDb(c.env.DB);
+  const body = await c.req.json<Record<string, string>>();
+  const now = Date.now();
+  for (const [key, value] of Object.entries(body)) {
+    await db
+      .insert(appSettings)
+      .values({ key, value: String(value), updatedAt: now })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: String(value), updatedAt: now } });
+  }
+  return c.json({ ok: true });
+});
+
+adminRoute.patch('/products/:productId', async (c) => {
+  const db = getDb(c.env.DB);
+  const productId = c.req.param('productId');
+  const body = await c.req.json<{ price?: number; originalPrice?: number | null; isActive?: boolean; name?: string }>();
+  const updates: Record<string, unknown> = {};
+  if (typeof body.price === 'number') updates.price = body.price;
+  if (body.originalPrice !== undefined) updates.originalPrice = body.originalPrice;
+  if (typeof body.isActive === 'boolean') updates.isActive = body.isActive;
+  if (body.name) updates.name = body.name;
+  await db.update(products).set(updates).where(eq(products.id, productId));
+  return c.json({ ok: true });
+});
+
+adminRoute.post('/coupons', async (c) => {
+  const db = getDb(c.env.DB);
+  const body = await c.req.json<{ code: string; discountType: 'percent' | 'fixed'; discountValue: number; maxUses?: number | null }>();
+  const code = (body.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 3) return c.json({ error: 'Kode kupon minimal 3 karakter.' }, 400);
+
+  await db.insert(coupons).values({
+    id: generateId('coup'),
+    code,
+    discountType: body.discountType || 'percent',
+    discountValue: Number(body.discountValue || 0),
+    maxUses: body.maxUses ? Number(body.maxUses) : null,
+    usedCount: 0,
+    expiresAt: null,
+    isActive: true,
+    createdAt: Date.now(),
+  });
+  return c.json({ ok: true });
+});
+
+adminRoute.patch('/coupons/:couponId', async (c) => {
+  const db = getDb(c.env.DB);
+  const couponId = c.req.param('couponId');
+  const body = await c.req.json<{ isActive: boolean }>();
+  await db.update(coupons).set({ isActive: Boolean(body.isActive) }).where(eq(coupons.id, couponId));
+  return c.json({ ok: true });
+});
+
+adminRoute.post('/users/:userId/grant', async (c) => {
+  const db = getDb(c.env.DB);
+  const userId = c.req.param('userId');
+  const body = await c.req.json<{ type: 'membership' | 'all_tryouts' | 'admin'; days?: number }>();
+  const now = Date.now();
+
+  if (body.type === 'admin') {
+    await db.update(user).set({ role: 'admin', updatedAt: new Date() }).where(eq(user.id, userId));
+    return c.json({ ok: true });
+  }
+
+  await db.insert(userEntitlements).values({
+    id: generateId('ent'),
+    userId,
+    orderId: 'manual_admin_grant',
+    entitlementType: body.type,
+    packageId: null,
+    remainingQuota: 0,
+    expiresAt: body.type === 'membership' ? now + (body.days || 90) * 24 * 60 * 60 * 1000 : null,
+    createdAt: now,
+  });
+
+  return c.json({ ok: true });
+});

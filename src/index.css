@@ -1,0 +1,210 @@
+@import "tailwindcss";
+
+:root {
+  /* Primary Brand Action (Todoist Tactile Red - tuned for WCAG AA with white text) */
+  --color-primary: #d63826;
+  --color-primary-hover: #b92d1e;
+  --color-primary-lip: #ffb399;
+  --color-on-primary: #ffffff;
+
+  /* Passing Grade / Active / Docs Accent (Mintlify Emerald) */
+  --color-emerald: #00b48a;
+  --color-emerald-bright: #00d4a4;
+  --color-emerald-soft: #ebf5f0;
+  --color-emerald-ink: #0f766e;
+
+  /* Secondary / Link / Status */
+  --color-link: #0f66ae;
+  --color-warning: #c25e00;
+  --color-warning-soft: #fdf0e4;
+  --color-error: #b91c1c;
+  --color-error-soft: #fef2f2;
+
+  /* Surfaces & Canvas (Warm Todoist Paper + Crisp Mintlify Cards) */
+  --color-canvas: #fefdfc;
+  --color-canvas-warm: #fff6f0;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f9f7f6;
+  --color-surface-muted: #f0efef;
+
+  /* Hairlines & Borders */
+  --color-border: #e4e4e4;
+  --color-border-strong: #c9c7c5;
+
+  /* Typography Ink */
+  --color-ink: #25221e;
+  --color-ink-secondary: #4a4743;
+  --color-ink-muted: #625f5c;
+
+  /* Category Pastel Tiles */
+  --tint-twk-bg: #ffefe5;
+  --tint-twk-ink: #9a3412;
+  --tint-tiu-bg: #ebf5f0;
+  --tint-tiu-ink: #0f5288;
+  --tint-tkp-bg: #fff5db;
+  --tint-tkp-ink: #3f6639;
+  --tint-coming-soon-bg: #f3f4f6;
+  --tint-coming-soon-ink: #4b5563;
+
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+
+  /* Antislop R-39: Explicit pointer affordances on enabled interactive controls */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  /* Antislop R-32: High-contrast visible keyboard focus ring */
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-surface {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(37, 34, 30, 0.04);
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1.125rem;
+  border-radius: 10px;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(214, 56, 38, 0.25);
+  transition: background-color 140ms ease, transform 100ms ease;
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+}
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn-primary:disabled {
+  opacity: 0.55;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1.125rem;
+  border-radius: 10px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  border: 1px solid var(--color-border-strong);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-ink-muted);
+}
+.btn-secondary:disabled {
+  opacity: 0.55;
+}
+
+.btn-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1.125rem;
+  border-radius: 10px;
+  background-color: #1c1c1e;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  transition: background-color 140ms ease;
+}
+.btn-dark:hover:not(:disabled) {
+  background-color: #323236;
+}
+
+.input-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.625rem 0.875rem;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+}
+.input-field:focus {
+  border-color: var(--color-link);
+}
+
+.svg-figural-box svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

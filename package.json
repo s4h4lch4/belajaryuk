@@ -1,0 +1,44 @@
+{
+  "name": "belajaryuk",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "deploy": "vite build && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply belajaryuk-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply belajaryuk-db --remote",
+    "db:seed:local": "wrangler d1 execute belajaryuk-db --local --file=./drizzle/seed.sql",
+    "qc:packages": "node scripts/validate-packages.mjs",
+    "import:packages": "node scripts/import-packages.mjs",
+    "import:content": "node scripts/import-content.mjs"
+  },
+  "dependencies": {
+    "@types/qrcode": "^1.5.6",
+    "better-auth": "^1.2.8",
+    "drizzle-orm": "^0.45.2",
+    "hono": "^4.7.6",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.5.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.1.0",
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.2.6",
+    "wrangler": "^4.12.0"
+  }
+}

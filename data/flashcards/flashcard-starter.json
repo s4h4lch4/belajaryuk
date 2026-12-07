@@ -1,0 +1,82 @@
+{
+  "program_slug": "cpns-skd-2026",
+  "category": "TWK",
+  "decks": [
+    {
+      "slug": "fc-twk-pilar-negara",
+      "category": "TWK",
+      "sub_topic": "TWK - Pilar Negara",
+      "order_index": 1,
+      "title": "Hafalan Pasal Kunci UUD 1945",
+      "description": "Kartu latihan cepat pasal UUD 1945 yang paling sering muncul di soal TWK Pilar Negara.",
+      "is_free": true,
+      "cards": [
+        {
+          "number": 1,
+          "difficulty": "easy",
+          "front": "Pasal berapa dalam UUD 1945 yang menyatakan Negara Indonesia adalah negara hukum?",
+          "back": "Pasal 1 ayat (3) UUD 1945.",
+          "hint": "Bab I tentang Bentuk dan Kedaulatan",
+          "image_svg": null,
+          "image_url": null
+        },
+        {
+          "number": 2,
+          "difficulty": "medium",
+          "front": "Apa 6 asas pemilu menurut Pasal 22E ayat (1) UUD 1945?",
+          "back": "Langsung, umum, bebas, rahasia, jujur, dan adil (Luber Jurdil).",
+          "hint": "Singkatan populer Luber Jurdil",
+          "image_svg": null,
+          "image_url": null
+        },
+        {
+          "number": 3,
+          "difficulty": "medium",
+          "front": "Pasal berapa yang menjamin pengakuan negara terhadap kesatuan masyarakat hukum adat beserta hak tradisionalnya?",
+          "back": "Pasal 18B ayat (2) UUD 1945.",
+          "hint": "Bab VI tentang Pemerintahan Daerah",
+          "image_svg": null,
+          "image_url": null
+        },
+        {
+          "number": 4,
+          "difficulty": "hard",
+          "front": "Apa perbedaan fokus antara Pasal 28C ayat (1) dan Pasal 28F UUD 1945?",
+          "back": "Pasal 28C ayat (1) fokus pada hak mengembangkan diri lewat pendidikan dan IPTEK; Pasal 28F fokus pada hak berkomunikasi dan memperoleh informasi melalui segala saluran.",
+          "hint": "C = Cerdas/Pengembangan Diri, F = Informasi",
+          "image_svg": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "slug": "fc-tkp-pelayanan-publik",
+      "category": "TKP",
+      "sub_topic": "TKP - Pelayanan Publik",
+      "order_index": 2,
+      "title": "Kata Kunci Skor 5 TKP Pelayanan Publik",
+      "description": "Latihan cepat mengenali tindakan bernilai skor 5 dalam situasi pelayanan publik ASN.",
+      "is_free": true,
+      "cards": [
+        {
+          "number": 1,
+          "difficulty": "easy",
+          "front": "Saat listrik padam dan sistem antrean daring mati, apa langkah paling tepat (Skor 5) bagi petugas loket?",
+          "back": "Mengumumkan kondisi dengan transparan, tetap melayani secara manual dengan formulir kertas, mencatat antrean, dan memberi kepastian waktu penyelesaian.",
+          "hint": "Jangan menutup loket atau sekadar menyuruh warga menunggu",
+          "image_svg": null,
+          "image_url": null
+        },
+        {
+          "number": 2,
+          "difficulty": "medium",
+          "front": "Bagaimana sikap skor 5 ketika menerima surat pengaduan resmi warga ke Ombudsman?",
+          "back": "Mengumpulkan bukti dan kronologi berkas, menjawab secara tertulis berbasis fakta dan aturan, menyertakan langkah perbaikan, lalu melapor ke atasan.",
+          "hint": "Berbasis bukti, tertulis, dan ada perbaikan",
+          "image_svg": null,
+          "image_url": null
+        }
+      ]
+    }
+  ]
+}
