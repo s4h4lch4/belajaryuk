@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authClient } from '../lib/auth-client';
+import { apiFetch } from '../lib/api';
 import {
   IconAlert,
   IconBook,
@@ -20,6 +21,7 @@ export interface MePayload {
     id: string;
     name: string;
     email: string;
+    emailVerified: boolean;
     role: string;
     streakCount: number;
     lastActiveDate: string | null;
@@ -55,6 +57,25 @@ export function AppShell({
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState('');
+  const [verifyErr, setVerifyErr] = useState('');
+
+  const handleResendVerification = async () => {
+    setSendingVerify(true);
+    setVerifyMsg('');
+    setVerifyErr('');
+    try {
+      const res = await apiFetch<{ message: string }>('/api/verify-email/resend', {
+        method: 'POST',
+      });
+      setVerifyMsg(res.message);
+    } catch (err) {
+      setVerifyErr(err instanceof Error ? err.message : 'Gagal mengirim email verifikasi.');
+    } finally {
+      setSendingVerify(false);
+    }
+  };
 
   useEffect(() => {
     setMobileOpen(false);
@@ -255,7 +276,38 @@ export function AppShell({
 
         {/* Main Content */}
         <main id="main-content" className="flex-1 min-w-0">
-          <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">{children}</div>
+          <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
+            {me?.user && !me.user.emailVerified && (
+              <div
+                className="mb-6 rounded-xl border border-[#f2d0be] bg-[#fff6f0] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                role="status"
+              >
+                <div className="text-sm text-[#7c2d12]">
+                  <p className="font-semibold text-[#9a3412]">
+                    Akun belum terverifikasi ({me.user.email})
+                  </p>
+                  <p className="text-xs mt-0.5 text-[#7c2d12]">
+                    Kamu tetap bisa memakai BelajarYuk. Verifikasi emailmu lewat tautan yang kami kirim ke inbox.
+                  </p>
+                  {verifyMsg && (
+                    <p className="text-xs font-semibold text-[#0f766e] mt-1.5">{verifyMsg}</p>
+                  )}
+                  {verifyErr && (
+                    <p className="text-xs font-semibold text-[#b91c1c] mt-1.5">{verifyErr}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={sendingVerify}
+                  onClick={handleResendVerification}
+                  className="btn-secondary text-xs min-h-[38px] shrink-0"
+                >
+                  {sendingVerify ? 'Mengirim...' : 'Kirim Email Verifikasi'}
+                </button>
+              </div>
+            )}
+            {children}
+          </div>
         </main>
       </div>
     </div>

@@ -56,13 +56,6 @@ export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) 
         if (res.error) {
           throw new Error(res.error.message || 'Gagal mendaftar akun.');
         }
-
-        // If server requires email verification, no active session token is returned yet
-        const hasToken = Boolean((res.data as { token?: string | null } | null)?.token);
-        if (!hasToken) {
-          setNeedsVerification(true);
-          return;
-        }
       } else {
         const res = await authClient.signIn.email({
           email: email.trim(),

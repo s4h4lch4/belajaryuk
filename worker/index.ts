@@ -36,6 +36,7 @@ app.get('/api/me', async (c) => {
       id: currentUser.id,
       name: currentUser.name,
       email: currentUser.email,
+      emailVerified: currentUser.emailVerified,
       role: currentUser.role,
       streakCount: currentUser.streakCount,
       lastActiveDate: currentUser.lastActiveDate,
@@ -47,6 +48,42 @@ app.get('/api/me', async (c) => {
       membershipExpiresAt: access.membershipExpiresAt,
     },
   });
+});
+
+// Resend verification email with explicit Brevo status/error feedback
+app.post('/api/verify-email/resend', async (c) => {
+  const currentUser = await getSessionUser(c.env, c.req.raw);
+  if (!currentUser) return c.json({ error: 'Silakan login terlebih dahulu.' }, 401);
+  if (currentUser.emailVerified) return c.json({ ok: true, message: 'Email kamu sudah terverifikasi.' });
+  if (!c.env.BREVO_API_KEY) {
+    return c.json({ error: 'BREVO_API_KEY belum terpasang di Cloudflare Secrets.' }, 400);
+  }
+  if (!c.env.EMAIL_FROM) {
+    return c.json({ error: 'EMAIL_FROM belum terpasang di Cloudflare Secrets.' }, 400);
+  }
+
+  try {
+    const auth = createAuth(c.env, c.req.url);
+    const origin = c.env.BETTER_AUTH_URL || new URL(c.req.url).origin;
+    await auth.api.sendVerificationEmail({
+      body: {
+        email: currentUser.email,
+        callbackURL: `${origin}/hub`,
+      },
+      headers: c.req.raw.headers,
+    });
+    return c.json({
+      ok: true,
+      message: `Email verifikasi berhasil dikirim ke ${currentUser.email}. Cek Inbox atau folder Spam/Promosi.`,
+    });
+  } catch (err) {
+    return c.json(
+      {
+        error: err instanceof Error ? err.message : 'Gagal mengirim email verifikasi via Brevo.',
+      },
+      502
+    );
+  }
 });
 
 app.get('/api/health', (c) => c.json({ status: 'ok', app: 'BelajarYuk' }));

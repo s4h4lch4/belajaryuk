@@ -34,7 +34,7 @@ export function createAuth(env: Env, requestUrl?: string) {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 6,
-      requireEmailVerification: Boolean(env.BREVO_API_KEY),
+      requireEmailVerification: false,
     },
     emailVerification: {
       sendOnSignUp: Boolean(env.BREVO_API_KEY),
