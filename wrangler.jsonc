@@ -19,6 +19,7 @@
   ],
   "vars": {
     "APP_NAME": "BelajarYuk",
-    "APP_URL": "http://localhost:5173"
+    "APP_URL": "https://belajaryuk.eshads.workers.dev",
+    "BETTER_AUTH_URL": "https://belajaryuk.eshads.workers.dev"
   }
 }
