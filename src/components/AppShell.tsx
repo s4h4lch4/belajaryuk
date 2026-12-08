@@ -112,8 +112,15 @@ export function AppShell({
       items: [
         { to: '/pricing', label: 'Paket & Harga', icon: <IconTag /> },
         { to: '/affiliate', label: 'Program Affiliate', icon: <IconShare /> },
-        ...(me?.user?.role === 'admin'
-          ? [{ to: '/admin', label: 'Admin Console', icon: <IconShield />, adminOnly: true }]
+        ...(me?.user?.role === 'admin' || me?.user?.role === 'super_admin'
+          ? [
+              {
+                to: '/admin',
+                label: me.user.role === 'super_admin' ? 'Super Admin' : 'Admin Console',
+                icon: <IconShield />,
+                adminOnly: true,
+              },
+            ]
           : []),
       ],
     },
@@ -208,6 +215,11 @@ export function AppShell({
 
             {me?.user ? (
               <div className="flex items-center gap-2">
+                {(me.user.role === 'super_admin' || me.user.role === 'admin') && (
+                  <span className="hidden sm:inline-flex items-center rounded-full border border-[#f2d0be] bg-[#fff6f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#9a3412]">
+                    {me.user.role === 'super_admin' ? 'Super Admin' : 'Admin'}
+                  </span>
+                )}
                 <span className="hidden md:inline text-sm text-[#4a4743] max-w-[160px] truncate">
                   {me.user.name}
                 </span>

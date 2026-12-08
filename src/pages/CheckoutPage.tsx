@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { apiFetch } from '../lib/api';
 import { formatDateTimeId, formatRupiah } from '../lib/format';
@@ -10,6 +10,7 @@ interface OrderDetail {
   id: string;
   orderCode: string;
   productName: string;
+  productType?: string;
   productDescription?: string;
   basePrice: number;
   discountAmount: number;
@@ -54,8 +55,23 @@ async function compressImageToDataUrl(file: File): Promise<string> {
   });
 }
 
+function getPurchasedDestination(productType?: string): { path: string; label: string } {
+  switch (productType) {
+    case 'tryout_pack':
+    case 'tryout_bundle':
+      return { path: '/cpns/tryout', label: 'Halaman Tryout CAT BKN' };
+    case 'membership':
+      return { path: '/cpns/materi', label: 'Halaman Belajar Materi' };
+    case 'all_in_one':
+      return { path: '/cpns', label: 'Dashboard CPNS SKD 2026' };
+    default:
+      return { path: '/cpns', label: 'Ruang Belajar CPNS' };
+  }
+}
+
 export function CheckoutPage({ me, onRefreshMe }: { me: MePayload | null; onRefreshMe: () => Promise<void> }) {
   const { orderId } = useParams<{ orderId?: string }>();
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<OrderDetail[]>([]);
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [qris, setQris] = useState<{ merchantName: string; dynamicPayload: string | null } | null>(null);
@@ -66,6 +82,7 @@ export function CheckoutPage({ me, onRefreshMe }: { me: MePayload | null; onRefr
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState('');
   const [showManualFallback, setShowManualFallback] = useState(false);
+  const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
 
   const load = useCallback(async (silent = false) => {
     if (!me?.user) {
@@ -122,6 +139,27 @@ export function CheckoutPage({ me, onRefreshMe }: { me: MePayload | null; onRefr
     }, 5000);
     return () => window.clearInterval(timer);
   }, [orderId, order?.status, load]);
+
+  // Auto-redirect to purchased destination once payment is verified
+  useEffect(() => {
+    if (!orderId || order?.status !== 'paid') {
+      setRedirectCountdown(null);
+      return;
+    }
+    const dest = getPurchasedDestination(order.productType);
+    setRedirectCountdown(3);
+    const interval = window.setInterval(() => {
+      setRedirectCountdown((prev) => {
+        if (prev === null || prev <= 1) {
+          window.clearInterval(interval);
+          navigate(dest.path, { replace: true });
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [orderId, order?.status, order?.productType, navigate]);
 
   if (!me?.user) {
     return (
@@ -224,17 +262,25 @@ export function CheckoutPage({ me, onRefreshMe }: { me: MePayload | null; onRefr
         <span className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${st.cls}`}>{st.label}</span>
       </div>
 
-      {order.status === 'paid' && (
-        <div className="rounded-xl border border-[#cde7dc] bg-[#ebf5f0] p-5">
-          <h2 className="text-base font-bold text-[#0f766e]">Pembayaran Terverifikasi dan Akses Aktif</h2>
-          <p className="mt-1 text-sm text-[#0f766e]">
-            Paket <strong>{order.productName}</strong> sudah aktif di akunmu. Silakan mulai belajar sekarang.
-          </p>
-          <Link to="/cpns" className="btn-primary mt-4 text-sm">
-            Buka Ruang Belajar CPNS
-          </Link>
-        </div>
-      )}
+      {order.status === 'paid' && (() => {
+        const dest = getPurchasedDestination(order.productType);
+        return (
+          <div className="rounded-xl border border-[#cde7dc] bg-[#ebf5f0] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-bold text-[#0f766e]">Pembayaran Terverifikasi dan Akses Aktif</h2>
+              <p className="mt-1 text-sm text-[#0f766e]">
+                Paket <strong>{order.productName}</strong> sudah aktif di akunmu.
+                {redirectCountdown !== null && redirectCountdown > 0 && (
+                  <> Mengalihkan otomatis ke <strong>{dest.label}</strong> dalam {redirectCountdown} detik...</>
+                )}
+              </p>
+            </div>
+            <Link to={dest.path} className="btn-primary text-sm shrink-0">
+              Buka {dest.label}
+            </Link>
+          </div>
+        );
+      })()}
 
       {order.status === 'rejected' && (
         <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] p-5" role="alert">

@@ -133,7 +133,7 @@ export function TryoutListPage({ me }: { me: MePayload | null }) {
           title="Belum ada paket tryout yang diterbitkan"
           description="Admin dapat mengunggah file paket-01.json sampai paket-35.json melalui Admin Console (tab Bank Soal JSON) atau menjalankan script CLI import-packages."
           action={
-            me?.user?.role === 'admin' ? (
+            me?.user?.role === 'admin' || me?.user?.role === 'super_admin' ? (
               <Link to="/admin" className="btn-primary">
                 Buka Admin Console untuk Upload JSON
               </Link>

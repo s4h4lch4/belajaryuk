@@ -20,22 +20,36 @@ import {
   affiliateCommissions,
   affiliateWithdrawals,
 } from '../db/schema';
-import { getSessionUser } from '../auth';
-import { generateId } from '../lib/helpers';
+import { createAuth, getSessionUser } from '../auth';
+import { generateId, isAdminRole, isSuperAdminRole } from '../lib/helpers';
 import { approveOrderById } from '../lib/order-approval';
+import { sendVerificationEmailBrevo } from '../lib/email';
 import {
   validateTryoutPackageJson,
   validateMaterialsJson,
   validateFlashcardsJson,
 } from '../lib/qc';
 
-export const adminRoute = new Hono<{ Bindings: Env }>();
+type AdminSessionUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+};
 
-// Admin guard middleware
+export const adminRoute = new Hono<{ Bindings: Env; Variables: { adminUser: AdminSessionUser } }>();
+
+// Admin guard middleware (allows admin & super_admin)
 adminRoute.use('*', async (c, next) => {
   const currentUser = await getSessionUser(c.env, c.req.raw);
   if (!currentUser) return c.json({ error: 'Unauthorized' }, 401);
-  if (currentUser.role !== 'admin') return c.json({ error: 'Akses khusus Admin.' }, 403);
+  if (!isAdminRole(currentUser.role)) return c.json({ error: 'Akses khusus Admin.' }, 403);
+  c.set('adminUser', {
+    id: currentUser.id,
+    email: currentUser.email,
+    name: currentUser.name,
+    role: currentUser.role,
+  });
   await next();
 });
 
@@ -43,7 +57,8 @@ adminRoute.use('*', async (c, next) => {
 adminRoute.get('/overview', async (c) => {
   const db = getDb(c.env.DB);
   const allUsers = await db.select().from(user);
-  const allOrders = await db.select().from(orders);
+  const allOrders = await db.select().from(orders).orderBy(desc(orders.createdAt));
+  const allProds = await db.select().from(products);
   const allPackages = await db.select().from(tryoutPackages);
   const allMaterials = await db.select().from(materials);
   const allDecks = await db.select().from(flashcardDecks);
@@ -52,9 +67,13 @@ adminRoute.get('/overview', async (c) => {
   const allWaitlists = await db.select().from(programWaitlists);
   const allPrograms = await db.select().from(programs);
 
+  const uMap = new Map(allUsers.map((u) => [u.id, u]));
+  const pMap = new Map(allProds.map((p) => [p.id, p]));
+
   const paidOrders = allOrders.filter((o) => o.status === 'paid');
   const totalRevenue = paidOrders.reduce((s, o) => s + o.finalAmount, 0);
   const pendingVerificationCount = allOrders.filter((o) => o.status === 'pending_verification').length;
+  const pendingPaymentCount = allOrders.filter((o) => o.status === 'pending_payment').length;
   const totalEarnedComm = allCommissions.reduce((s, r) => s + r.commissionAmount, 0);
   const totalPaidWithdraw = allWithdrawals.filter((w) => w.status === 'paid').reduce((s, w) => s + w.amount, 0);
 
@@ -67,12 +86,26 @@ adminRoute.get('/overview', async (c) => {
     }))
     .sort((a, b) => b.count - a.count);
 
+  const recentOrders = allOrders.slice(0, 6).map((o) => ({
+    id: o.id,
+    orderCode: o.orderCode,
+    userName: uMap.get(o.userId)?.name || '-',
+    userEmail: uMap.get(o.userId)?.email || '-',
+    productName: pMap.get(o.productId)?.name || '-',
+    finalAmount: o.finalAmount,
+    status: o.status,
+    createdAt: o.createdAt,
+  }));
+
   return c.json({
     metrics: {
       totalUsers: allUsers.length,
+      verifiedUsersCount: allUsers.filter((u) => u.emailVerified).length,
+      adminsCount: allUsers.filter((u) => isAdminRole(u.role)).length,
       totalRevenue,
       paidOrdersCount: paidOrders.length,
       pendingVerificationCount,
+      pendingPaymentCount,
       packagesCount: allPackages.length,
       materialsCount: allMaterials.length,
       decksCount: allDecks.length,
@@ -80,6 +113,7 @@ adminRoute.get('/overview', async (c) => {
       pendingWithdrawalsCount: allWithdrawals.filter((w) => w.status === 'pending').length,
     },
     waitlistByProgram,
+    recentOrders,
   });
 });
 
@@ -516,6 +550,7 @@ adminRoute.get('/settings', async (c) => {
       id: u.id,
       name: u.name,
       email: u.email,
+      emailVerified: Boolean(u.emailVerified),
       role: u.role,
       streakCount: u.streakCount,
       createdAt: u.createdAt,
@@ -579,12 +614,19 @@ adminRoute.patch('/coupons/:couponId', async (c) => {
 
 adminRoute.post('/users/:userId/grant', async (c) => {
   const db = getDb(c.env.DB);
+  const adminUser = c.get('adminUser');
   const userId = c.req.param('userId');
   const body = await c.req.json<{ type: 'membership' | 'all_tryouts' | 'admin'; days?: number }>();
   const now = Date.now();
 
   if (body.type === 'admin') {
-    await db.update(user).set({ role: 'admin', updatedAt: new Date() }).where(eq(user.id, userId));
+    if (!isSuperAdminRole(adminUser.role)) {
+      return c.json({ error: 'Hanya Super Admin yang dapat menjadikan pengguna sebagai Admin.' }, 403);
+    }
+    await db
+      .update(user)
+      .set({ role: 'admin', emailVerified: true, updatedAt: new Date() })
+      .where(eq(user.id, userId));
     return c.json({ ok: true });
   }
 
@@ -600,4 +642,137 @@ adminRoute.post('/users/:userId/grant', async (c) => {
   });
 
   return c.json({ ok: true });
+});
+
+// 8. Super Admin: Create new Admin account
+adminRoute.post('/admins', async (c) => {
+  const adminUser = c.get('adminUser');
+  if (!isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat menambahkan admin baru.' }, 403);
+  }
+
+  const body = await c.req.json<{ name?: string; email?: string; password?: string }>().catch(() => ({} as { name?: string; email?: string; password?: string }));
+  const name = (body.name || '').trim();
+  const email = (body.email || '').trim().toLowerCase();
+  const password = body.password || '';
+
+  if (name.length < 2) {
+    return c.json({ error: 'Nama admin minimal 2 karakter.' }, 400);
+  }
+  if (!email.includes('@') || !email.includes('.')) {
+    return c.json({ error: 'Format email tidak valid.' }, 400);
+  }
+  if (password.length < 6) {
+    return c.json({ error: 'Password minimal 6 karakter.' }, 400);
+  }
+
+  const db = getDb(c.env.DB);
+  const [existing] = await db.select().from(user).where(eq(user.email, email)).limit(1);
+  if (existing) {
+    return c.json({ error: 'Email tersebut sudah terdaftar. Ubah perannya melalui daftar pengguna.' }, 400);
+  }
+
+  const auth = createAuth(c.env, c.req.url);
+  await auth.api.signUpEmail({
+    body: { name, email, password },
+  });
+
+  await db
+    .update(user)
+    .set({ role: 'admin', emailVerified: true, updatedAt: new Date() })
+    .where(eq(user.email, email));
+
+  return c.json({ ok: true, email });
+});
+
+// 9. Super Admin: Promote / Demote user role (user <-> admin)
+adminRoute.patch('/users/:userId/role', async (c) => {
+  const adminUser = c.get('adminUser');
+  if (!isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat mengubah peran pengguna.' }, 403);
+  }
+
+  const userId = c.req.param('userId');
+  const body = await c.req.json<{ role: 'user' | 'admin' }>();
+  if (body.role !== 'user' && body.role !== 'admin') {
+    return c.json({ error: 'Role tidak valid.' }, 400);
+  }
+
+  const db = getDb(c.env.DB);
+  const [target] = await db.select().from(user).where(eq(user.id, userId)).limit(1);
+  if (!target) return c.json({ error: 'Pengguna tidak ditemukan.' }, 404);
+  if (target.id === adminUser.id) return c.json({ error: 'Tidak dapat mengubah peran akun sendiri.' }, 400);
+  if (target.role === 'super_admin') return c.json({ error: 'Peran Super Admin tidak dapat diubah.' }, 403);
+
+  await db
+    .update(user)
+    .set({
+      role: body.role,
+      emailVerified: body.role === 'admin' ? true : target.emailVerified,
+      updatedAt: new Date(),
+    })
+    .where(eq(user.id, userId));
+
+  return c.json({ ok: true });
+});
+
+// 10. Delete User (Admin can delete 'user'; Super Admin can delete 'user' & 'admin')
+adminRoute.delete('/users/:userId', async (c) => {
+  const adminUser = c.get('adminUser');
+  const userId = c.req.param('userId');
+  const db = getDb(c.env.DB);
+
+  const [target] = await db.select().from(user).where(eq(user.id, userId)).limit(1);
+  if (!target) return c.json({ error: 'Pengguna tidak ditemukan.' }, 404);
+  if (target.id === adminUser.id) return c.json({ error: 'Tidak dapat menghapus akun sendiri.' }, 400);
+  if (target.role === 'super_admin') return c.json({ error: 'Akun Super Admin tidak dapat dihapus.' }, 403);
+  if (target.role === 'admin' && !isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat menghapus akun Admin.' }, 403);
+  }
+
+  await db.delete(user).where(eq(user.id, userId));
+  return c.json({ ok: true, deletedEmail: target.email });
+});
+
+// 11. Email Verification Diagnostic Test (Brevo)
+adminRoute.post('/test-email', async (c) => {
+  const adminUser = c.get('adminUser');
+  const body = await c.req.json<{ toEmail?: string }>().catch(() => ({} as { toEmail?: string }));
+  const toEmail = (body.toEmail || adminUser.email).trim();
+  const apiKey = (c.env.BREVO_API_KEY || '').trim();
+  const fromEmail = (c.env.EMAIL_FROM || '').trim();
+
+  if (!apiKey) {
+    return c.json({ ok: false, error: 'Secret BREVO_API_KEY belum terpasang di Cloudflare Workers.' }, 400);
+  }
+  if (!fromEmail) {
+    return c.json({ ok: false, error: 'Secret EMAIL_FROM belum terpasang di Cloudflare Workers.' }, 400);
+  }
+  if (apiKey.startsWith('xsmtpsib-')) {
+    return c.json({
+      ok: false,
+      error: 'BREVO_API_KEY yang dipasang adalah SMTP Key (xsmtpsib-). Gunakan API v3 Key (xkeysib-...) dari Brevo > SMTP & API > API Keys.',
+      from: fromEmail,
+    }, 400);
+  }
+
+  try {
+    const origin = new URL(c.req.url).origin;
+    const result = await sendVerificationEmailBrevo({
+      apiKey,
+      fromEmail,
+      fromName: 'BelajarYuk',
+      toEmail,
+      toName: adminUser.name,
+      verificationUrl: `${origin}/hub`,
+    });
+    return c.json({ ok: true, to: toEmail, from: fromEmail, messageId: result.messageId || null });
+  } catch (err) {
+    return c.json({
+      ok: false,
+      to: toEmail,
+      from: fromEmail,
+      error: err instanceof Error ? err.message : 'Gagal mengirim email test via Brevo.',
+    }, 500);
+  }
 });

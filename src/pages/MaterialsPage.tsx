@@ -101,7 +101,7 @@ export function MaterialsPage({ me }: { me: MePayload | null }) {
       <EmptyState
         title="Belum ada modul materi yang diterbitkan"
         description="Admin dapat mengunggah JSON Belajar Materi melalui Admin Console (tab Materi JSON) atau menjalankan npm run import:content."
-        action={me?.user?.role === 'admin' ? <Link to="/admin" className="btn-primary">Upload Materi JSON</Link> : undefined}
+        action={me?.user?.role === 'admin' || me?.user?.role === 'super_admin' ? <Link to="/admin" className="btn-primary">Upload Materi JSON</Link> : undefined}
       />
     );
   }

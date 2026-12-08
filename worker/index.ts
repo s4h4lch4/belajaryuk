@@ -17,9 +17,12 @@ const app = new Hono<{ Bindings: Env }>();
 
 app.use('/api/*', cors({ origin: (origin) => origin || '*', credentials: true }));
 
-// Better Auth handler
+// Better Auth handler (passes Cloudflare waitUntil so async emails complete reliably)
 app.all('/api/auth/*', async (c) => {
-  const auth = createAuth(c.env, c.req.url);
+  const waitUntil = c.executionCtx?.waitUntil
+    ? c.executionCtx.waitUntil.bind(c.executionCtx)
+    : undefined;
+  const auth = createAuth(c.env, c.req.url, waitUntil);
   return auth.handler(c.req.raw);
 });
 
@@ -63,7 +66,10 @@ app.post('/api/verify-email/resend', async (c) => {
   }
 
   try {
-    const auth = createAuth(c.env, c.req.url);
+    const waitUntil = c.executionCtx?.waitUntil
+      ? c.executionCtx.waitUntil.bind(c.executionCtx)
+      : undefined;
+    const auth = createAuth(c.env, c.req.url, waitUntil);
     const origin = c.env.BETTER_AUTH_URL || new URL(c.req.url).origin;
     await auth.api.sendVerificationEmail({
       body: {

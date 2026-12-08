@@ -71,8 +71,16 @@ export async function touchUserStreak(db: AppDb, userId: string): Promise<number
   return nextStreak;
 }
 
+export function isAdminRole(role?: string | null): boolean {
+  return role === 'admin' || role === 'super_admin';
+}
+
+export function isSuperAdminRole(role?: string | null): boolean {
+  return role === 'super_admin';
+}
+
 export async function getUserAccessSummary(db: AppDb, userId: string, role?: string) {
-  if (role === 'admin') {
+  if (isAdminRole(role)) {
     return {
       hasMembership: true,
       hasAllTryouts: true,

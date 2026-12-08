@@ -280,7 +280,7 @@ export function FlashcardsPage({ me }: { me: MePayload | null }) {
         <EmptyState
           title="Belum ada deck flashcard"
           description="Admin dapat mengunggah JSON Flashcard melalui Admin Console (tab Flashcard JSON) atau menjalankan npm run import:content."
-          action={me?.user?.role === 'admin' ? <Link to="/admin" className="btn-primary">Upload Flashcard JSON</Link> : undefined}
+          action={me?.user?.role === 'admin' || me?.user?.role === 'super_admin' ? <Link to="/admin" className="btn-primary">Upload Flashcard JSON</Link> : undefined}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

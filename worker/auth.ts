@@ -6,7 +6,11 @@ import { getDb } from './db';
 import * as schema from './db/schema';
 import { sendVerificationEmailBrevo } from './lib/email';
 
-export function createAuth(env: Env, requestUrl?: string) {
+export function createAuth(
+  env: Env,
+  requestUrl?: string,
+  waitUntil?: (promise: Promise<unknown>) => void
+) {
   const db = getDb(env.DB);
   const baseURL = env.BETTER_AUTH_URL || (requestUrl ? new URL(requestUrl).origin : 'http://localhost:5173');
 
@@ -43,7 +47,7 @@ export function createAuth(env: Env, requestUrl?: string) {
         if (!env.BREVO_API_KEY) return;
         const fromEmail = env.EMAIL_FROM || env.ADMIN_EMAIL || 'noreply@belajaryuk.com';
         const fromName = env.EMAIL_FROM_NAME || 'BelajarYuk';
-        await sendVerificationEmailBrevo({
+        const sendPromise = sendVerificationEmailBrevo({
           apiKey: env.BREVO_API_KEY,
           fromEmail,
           fromName,
@@ -51,6 +55,10 @@ export function createAuth(env: Env, requestUrl?: string) {
           toName: targetUser.name,
           verificationUrl: url,
         });
+        if (waitUntil) {
+          waitUntil(sendPromise.catch(() => {}));
+        }
+        await sendPromise;
       },
     },
     socialProviders,
@@ -86,7 +94,7 @@ export function createAuth(env: Env, requestUrl?: string) {
             if (createdUser.email.toLowerCase() === adminEmail) {
               await db
                 .update(schema.user)
-                .set({ role: 'admin' })
+                .set({ role: 'super_admin', emailVerified: true })
                 .where(eq(schema.user.id, createdUser.id));
             }
           },

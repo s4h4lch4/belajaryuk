@@ -10,7 +10,7 @@ import {
   appSettings,
 } from '../db/schema';
 import { getSessionUser } from '../auth';
-import { generateId, generateOrderCode, generateUniqueCode } from '../lib/helpers';
+import { generateId, generateOrderCode, generateUniqueCode, isAdminRole } from '../lib/helpers';
 import { extractAmountFromNotification, generateDynamicQris } from '../lib/qris';
 import { approveOrderById } from '../lib/order-approval';
 
@@ -231,7 +231,7 @@ commerceRoute.get('/orders/:orderId', async (c) => {
   const orderId = c.req.param('orderId');
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
   if (!order) return c.json({ error: 'Pesanan tidak ditemukan.' }, 404);
-  if (order.userId !== currentUser.id && currentUser.role !== 'admin') {
+  if (order.userId !== currentUser.id && !isAdminRole(currentUser.role)) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
@@ -246,6 +246,7 @@ commerceRoute.get('/orders/:orderId', async (c) => {
     order: {
       ...order,
       productName: prod?.name || 'Produk BelajarYuk',
+      productType: prod?.type || 'tryout_pack',
       productDescription: prod?.description || '',
     },
     qris: {

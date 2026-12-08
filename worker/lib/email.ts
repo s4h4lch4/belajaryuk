@@ -5,7 +5,7 @@ export async function sendVerificationEmailBrevo(params: {
   toEmail: string;
   toName: string;
   verificationUrl: string;
-}) {
+}): Promise<{ messageId?: string }> {
   const htmlContent = `
   <div style="font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; background:#fefdfc; padding:32px 16px; color:#25221e;">
     <div style="max-width:520px; margin:0 auto; background:#ffffff; border:1px solid #e4e4e4; border-radius:14px; padding:28px;">
@@ -35,18 +35,18 @@ export async function sendVerificationEmailBrevo(params: {
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
-      'accept': 'application/json',
+      accept: 'application/json',
       'content-type': 'application/json',
-      'api-key': params.apiKey,
+      'api-key': params.apiKey.trim(),
     },
     body: JSON.stringify({
       sender: {
         name: params.fromName || 'BelajarYuk',
-        email: params.fromEmail,
+        email: params.fromEmail.trim(),
       },
       to: [
         {
-          email: params.toEmail,
+          email: params.toEmail.trim(),
           name: params.toName || params.toEmail,
         },
       ],
@@ -57,6 +57,8 @@ export async function sendVerificationEmailBrevo(params: {
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(`Brevo error (${res.status}): ${errText}`);
+    throw new Error(`Brevo menolak pengiriman (${res.status}): ${errText}`);
   }
+
+  return (await res.json().catch(() => ({}))) as { messageId?: string };
 }
