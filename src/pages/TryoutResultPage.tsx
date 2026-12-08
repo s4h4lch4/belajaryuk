@@ -4,6 +4,7 @@ import { apiFetch } from '../lib/api';
 import { getCategoryTint } from '../lib/format';
 import { ErrorState, LoadingState } from '../components/States';
 import { SvgFrame } from '../components/SvgFrame';
+import { MarkdownView } from '../components/MarkdownView';
 
 interface ResultPayload {
   attempt: {
@@ -254,9 +255,9 @@ export function TryoutResultPage() {
                   </span>
                 </div>
 
-                <p className="mt-4 text-[15.5px] leading-[1.7] text-[#25221e] whitespace-pre-line max-w-[72ch]">
-                  {q.question}
-                </p>
+                <div className="mt-4 text-[15.5px] leading-[1.7] text-[#25221e] max-w-[72ch]">
+                  <MarkdownView content={q.question} compact />
+                </div>
 
                 {(q.imageSvg || q.imageUrl) && (
                   <div className="mt-3">
@@ -300,9 +301,9 @@ export function TryoutResultPage() {
 
                 <div className="mt-4 rounded-xl bg-[#f9f7f6] border border-[#e4e4e4] p-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.05em] text-[#625f5c]">Pembahasan</p>
-                  <p className="mt-1.5 text-sm leading-[1.7] text-[#3a3733] whitespace-pre-line">
-                    {q.explanation}
-                  </p>
+                  <div className="mt-1.5 text-sm leading-[1.7] text-[#3a3733]">
+                    <MarkdownView content={q.explanation} compact />
+                  </div>
                 </div>
               </article>
             );

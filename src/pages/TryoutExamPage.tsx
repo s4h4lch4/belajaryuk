@@ -4,6 +4,7 @@ import { apiFetch } from '../lib/api';
 import { formatTimer, getCategoryTint } from '../lib/format';
 import { ErrorState, LoadingState } from '../components/States';
 import { SvgFrame } from '../components/SvgFrame';
+import { MarkdownView } from '../components/MarkdownView';
 import { IconClose, IconFlag, IconGrid } from '../components/Icons';
 
 interface ExamQuestion {
@@ -373,9 +374,9 @@ export function TryoutExamPage() {
           </div>
 
           <div className="mt-5">
-            <p className="text-[16px] leading-[1.72] text-[#25221e] whitespace-pre-line max-w-[72ch]">
-              {q.question}
-            </p>
+            <div className="text-[16px] leading-[1.72] text-[#25221e] max-w-[72ch]">
+              <MarkdownView content={q.question} compact />
+            </div>
             {(q.imageSvg || q.imageUrl) && (
               <div className="mt-4">
                 <SvgFrame svg={q.imageSvg} imageUrl={q.imageUrl} alt={`Gambar soal nomor ${q.number}`} />

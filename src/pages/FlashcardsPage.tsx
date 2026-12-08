@@ -5,6 +5,7 @@ import { getCategoryTint } from '../lib/format';
 import type { MePayload } from '../components/AppShell';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { SvgFrame } from '../components/SvgFrame';
+import { MarkdownView } from '../components/MarkdownView';
 import { IconLock } from '../components/Icons';
 
 interface DeckSummary {
@@ -519,9 +520,9 @@ export function FlashcardsPage({ me }: { me: MePayload | null }) {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#625f5c]">
                     Pilih jawaban yang paling tepat
                   </p>
-                  <p className="mt-2 text-lg sm:text-[19px] font-semibold leading-relaxed text-[#25221e] whitespace-pre-line">
-                    {currentQ.card.front}
-                  </p>
+                  <div className="mt-2 text-lg sm:text-[19px] font-semibold leading-relaxed text-[#25221e]">
+                    <MarkdownView content={currentQ.card.front} compact />
+                  </div>
                   {(currentQ.card.imageSvg || currentQ.card.imageUrl) && (
                     <div className="mt-4">
                       <SvgFrame svg={currentQ.card.imageSvg} imageUrl={currentQ.card.imageUrl} alt="Ilustrasi soal flashcard" />
@@ -746,9 +747,9 @@ export function FlashcardsPage({ me }: { me: MePayload | null }) {
                   </div>
 
                   <div className="py-6 flex-1 flex flex-col justify-center">
-                    <p className="text-[19px] sm:text-[22px] font-semibold leading-[1.55] text-[#25221e] whitespace-pre-line">
-                      {card.front}
-                    </p>
+                    <div className="text-[19px] sm:text-[22px] font-semibold leading-[1.55] text-[#25221e]">
+                      <MarkdownView content={card.front} compact />
+                    </div>
                     {(card.imageSvg || card.imageUrl) && (
                       <div className="mt-4">
                         <SvgFrame svg={card.imageSvg} imageUrl={card.imageUrl} alt="Ilustrasi flashcard" />
@@ -791,9 +792,9 @@ export function FlashcardsPage({ me }: { me: MePayload | null }) {
                   </div>
 
                   <div className="py-6 flex-1 flex flex-col justify-center">
-                    <p className="text-[18px] sm:text-[20px] font-medium leading-[1.65] text-[#25221e] whitespace-pre-line">
-                      {card.back}
-                    </p>
+                    <div className="text-[18px] sm:text-[20px] font-medium leading-[1.65] text-[#25221e]">
+                      <MarkdownView content={card.back} compact />
+                    </div>
                     {card.hint && (
                       <p className="mt-4 rounded-lg bg-white border border-[#f2d0be] px-3 py-2 text-xs text-[#7c2d12]">
                         Catatan: {card.hint}

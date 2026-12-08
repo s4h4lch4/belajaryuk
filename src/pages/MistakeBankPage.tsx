@@ -5,6 +5,7 @@ import { getCategoryTint } from '../lib/format';
 import type { MePayload } from '../components/AppShell';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { SvgFrame } from '../components/SvgFrame';
+import { MarkdownView } from '../components/MarkdownView';
 
 interface MistakeItem {
   questionId: string;
@@ -141,9 +142,9 @@ export function MistakeBankPage({ me }: { me: MePayload | null }) {
                   </span>
                 </div>
 
-                <p className="mt-4 text-[15.5px] leading-[1.7] text-[#25221e] whitespace-pre-line max-w-[72ch]">
-                  {item.question}
-                </p>
+                <div className="mt-4 text-[15.5px] leading-[1.7] text-[#25221e] max-w-[72ch]">
+                  <MarkdownView content={item.question} compact />
+                </div>
 
                 {(item.imageSvg || item.imageUrl) && (
                   <div className="mt-3">
@@ -180,7 +181,7 @@ export function MistakeBankPage({ me }: { me: MePayload | null }) {
                       ))}
                     </div>
                     <div className="rounded-xl bg-[#f9f7f6] border border-[#e4e4e4] p-4 text-sm leading-[1.7] text-[#3a3733]">
-                      {item.explanation}
+                      <MarkdownView content={item.explanation} compact />
                     </div>
                   </div>
                 )}
