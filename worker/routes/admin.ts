@@ -17,6 +17,7 @@ import {
   userEntitlements,
   appSettings,
   affiliates,
+  referralClicks,
   affiliateCommissions,
   affiliateWithdrawals,
 } from '../db/schema';
@@ -471,18 +472,34 @@ adminRoute.get('/affiliates', async (c) => {
   const db = getDb(c.env.DB);
   const rows = await db.select().from(affiliates).orderBy(desc(affiliates.createdAt));
   const users = await db.select().from(user);
+  const clicks = await db.select().from(referralClicks);
   const uMap = new Map(users.map((u) => [u.id, u]));
   const comms = await db.select().from(affiliateCommissions);
   const wds = await db.select().from(affiliateWithdrawals).orderBy(desc(affiliateWithdrawals.createdAt));
 
   return c.json({
     affiliates: rows.map((a) => {
-      const earned = comms.filter((cm) => cm.affiliateId === a.id).reduce((s, cm) => s + cm.commissionAmount, 0);
+      const affComms = comms.filter((cm) => cm.affiliateId === a.id);
+      const earned = affComms.reduce((s, cm) => s + cm.commissionAmount, 0);
+      const withdrawn = wds
+        .filter((w) => w.affiliateId === a.id && w.status === 'paid')
+        .reduce((s, w) => s + w.amount, 0);
+      const clicksCount = clicks.filter((cl) => cl.affiliateId === a.id).length;
+      const codeUpper = a.code.toUpperCase();
+      const referredUsersCount = users.filter(
+        (u) => (u.referredByCode || '').toUpperCase() === codeUpper
+      ).length;
+
       return {
         ...a,
         userName: uMap.get(a.userId)?.name || '-',
         userEmail: uMap.get(a.userId)?.email || '-',
+        clicksCount,
+        referredUsersCount,
+        paidOrdersCount: affComms.length,
         totalEarned: earned,
+        totalWithdrawn: withdrawn,
+        availableBalance: Math.max(0, earned - withdrawn),
       };
     }),
     withdrawals: wds.map((w) => {
@@ -500,20 +517,60 @@ adminRoute.patch('/affiliates/:affiliateId', async (c) => {
   const db = getDb(c.env.DB);
   const affiliateId = c.req.param('affiliateId');
   const body = await c.req.json<{
+    code?: string;
     status?: string;
     commissionRate?: number;
     buyerDiscountType?: string;
     buyerDiscountValue?: number;
   }>();
 
+  const [existing] = await db.select().from(affiliates).where(eq(affiliates.id, affiliateId)).limit(1);
+  if (!existing) return c.json({ error: 'Affiliate tidak ditemukan.' }, 404);
+
   const updates: Record<string, unknown> = { updatedAt: Date.now() };
+  let newCodeClean: string | null = null;
+
+  if (typeof body.code === 'string' && body.code.trim()) {
+    const cleaned = body.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cleaned.length < 3 || cleaned.length > 24) {
+      return c.json({ error: 'Kode affiliate harus 3 sampai 24 karakter (huruf dan angka saja).' }, 400);
+    }
+    if (cleaned !== existing.code) {
+      const [conflict] = await db.select().from(affiliates).where(eq(affiliates.code, cleaned)).limit(1);
+      if (conflict && conflict.id !== affiliateId) {
+        return c.json({ error: `Kode "${cleaned}" sudah dipakai affiliate lain.` }, 400);
+      }
+      updates.code = cleaned;
+      newCodeClean = cleaned;
+    }
+  }
+
   if (body.status) updates.status = body.status;
-  if (typeof body.commissionRate === 'number') updates.commissionRate = Math.max(0, Math.min(80, body.commissionRate));
-  if (body.buyerDiscountType) updates.buyerDiscountType = body.buyerDiscountType;
-  if (typeof body.buyerDiscountValue === 'number') updates.buyerDiscountValue = Math.max(0, body.buyerDiscountValue);
+  if (typeof body.commissionRate === 'number' && !Number.isNaN(body.commissionRate)) {
+    updates.commissionRate = Math.max(0, Math.min(80, body.commissionRate));
+  }
+  if (body.buyerDiscountType === 'percent' || body.buyerDiscountType === 'fixed') {
+    updates.buyerDiscountType = body.buyerDiscountType;
+  }
+  if (typeof body.buyerDiscountValue === 'number' && !Number.isNaN(body.buyerDiscountValue)) {
+    updates.buyerDiscountValue = Math.max(0, body.buyerDiscountValue);
+  }
 
   await db.update(affiliates).set(updates).where(eq(affiliates.id, affiliateId));
-  return c.json({ ok: true });
+
+  // Keep referred user records & click logs synced when code is corrected
+  if (newCodeClean) {
+    await db
+      .update(user)
+      .set({ referredByCode: newCodeClean })
+      .where(eq(user.referredByCode, existing.code));
+    await db
+      .update(referralClicks)
+      .set({ code: newCodeClean })
+      .where(eq(referralClicks.affiliateId, affiliateId));
+  }
+
+  return c.json({ ok: true, code: newCodeClean || existing.code });
 });
 
 adminRoute.post('/withdrawals/:withdrawalId/process', async (c) => {

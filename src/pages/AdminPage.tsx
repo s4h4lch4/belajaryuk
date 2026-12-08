@@ -8,6 +8,7 @@ import { SvgFrame } from '../components/SvgFrame';
 import { AdminProgramsTab } from '../components/admin/AdminProgramsTab';
 import { AdminPricingTab } from '../components/admin/AdminPricingTab';
 import { AdminQrisTab } from '../components/admin/AdminQrisTab';
+import { AdminAffiliatesTab } from '../components/admin/AdminAffiliatesTab';
 import { SuperAdminSiteCmsTab } from '../components/admin/SuperAdminSiteCmsTab';
 
 type AdminTab = 'overview' | 'orders' | 'qris' | 'pricing' | 'programs' | 'packages' | 'content' | 'affiliates' | 'users' | 'site';
@@ -110,10 +111,6 @@ export function AdminPage({ me }: { me: MePayload | null }) {
   const [decks, setDecks] = useState<Array<Record<string, any>>>([]);
   const [contentMsg, setContentMsg] = useState('');
 
-  // Affiliates & Withdrawals
-  const [affiliates, setAffiliates] = useState<Array<Record<string, any>>>([]);
-  const [withdrawals, setWithdrawals] = useState<Array<Record<string, any>>>([]);
-
   // Users & Admins
   const [users, setUsers] = useState<UserItem[]>([]);
   const [userQuery, setUserQuery] = useState('');
@@ -136,7 +133,13 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       setLoading(false);
       return;
     }
-    if (targetTab === 'programs' || targetTab === 'pricing' || targetTab === 'qris' || targetTab === 'site') {
+    if (
+      targetTab === 'programs' ||
+      targetTab === 'pricing' ||
+      targetTab === 'qris' ||
+      targetTab === 'affiliates' ||
+      targetTab === 'site'
+    ) {
       setLoading(false);
       setError('');
       return;
@@ -160,13 +163,6 @@ export function AdminPage({ me }: { me: MePayload | null }) {
         ]);
         setMaterials(mRes.materials);
         setDecks(fRes.decks);
-      } else if (targetTab === 'affiliates') {
-        const res = await apiFetch<{
-          affiliates: Array<Record<string, any>>;
-          withdrawals: Array<Record<string, any>>;
-        }>('/api/admin/affiliates');
-        setAffiliates(res.affiliates);
-        setWithdrawals(res.withdrawals);
       } else if (targetTab === 'users') {
         const res = await apiFetch<{ users: UserItem[] }>('/api/admin/settings');
         setUsers(res.users);
@@ -1164,128 +1160,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       )}
 
       {/* TAB 6: AFFILIATES & WITHDRAWALS */}
-      {!loading && !error && tab === 'affiliates' && (
-        <div className="space-y-6">
-          <div className="card-surface p-5 bg-white overflow-x-auto">
-            <h2 className="text-base font-semibold text-[#25221e] mb-3">
-              Daftar Affiliate (Atur % Komisi & Diskon Pembeli)
-            </h2>
-            {affiliates.length === 0 ? (
-              <p className="text-sm text-[#625f5c]">Belum ada pendaftar affiliate.</p>
-            ) : (
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#e4e4e4] text-xs text-[#625f5c]">
-                    <th className="py-2 pr-3">Kode</th>
-                    <th className="py-2 px-2">User</th>
-                    <th className="py-2 px-2">Komisi</th>
-                    <th className="py-2 px-2">Diskon Pembeli</th>
-                    <th className="py-2 px-2">Status</th>
-                    <th className="py-2 pl-2">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f0efef]">
-                  {affiliates.map((a) => (
-                    <tr key={a.id}>
-                      <td className="py-2.5 pr-3 font-mono-num font-bold">{a.code}</td>
-                      <td className="py-2.5 px-2 text-xs">
-                        <p className="font-medium text-[#25221e]">{a.userName}</p>
-                        <p className="text-[#625f5c]">{a.userEmail}</p>
-                      </td>
-                      <td className="py-2.5 px-2 font-mono-num">{a.commissionRate}%</td>
-                      <td className="py-2.5 px-2 font-mono-num">
-                        {a.buyerDiscountType === 'fixed'
-                          ? formatRupiah(a.buyerDiscountValue)
-                          : `${a.buyerDiscountValue}%`}
-                      </td>
-                      <td className="py-2.5 px-2 text-xs font-semibold">{a.status}</td>
-                      <td className="py-2.5 pl-2 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await apiFetch(`/api/admin/affiliates/${a.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ status: a.status === 'active' ? 'suspended' : 'active' }),
-                            });
-                            loadTab('affiliates');
-                          }}
-                          className="text-xs font-semibold text-[#0f766e] hover:underline cursor-pointer"
-                        >
-                          {a.status === 'active' ? 'Nonaktifkan' : 'ACC / Aktifkan'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const rate = Number(
-                              window.prompt(`Persentase komisi baru untuk ${a.code}:`, String(a.commissionRate))
-                            );
-                            const discVal = Number(
-                              window.prompt(
-                                `Nilai diskon pembeli untuk ${a.code} (${a.buyerDiscountType}):`,
-                                String(a.buyerDiscountValue)
-                              )
-                            );
-                            if (Number.isNaN(rate) || Number.isNaN(discVal)) return;
-                            await apiFetch(`/api/admin/affiliates/${a.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ commissionRate: rate, buyerDiscountValue: discVal }),
-                            });
-                            loadTab('affiliates');
-                          }}
-                          className="text-xs font-semibold text-[#0f66ae] hover:underline cursor-pointer"
-                        >
-                          Atur Tarif
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          <div className="card-surface p-5 bg-white overflow-x-auto">
-            <h2 className="text-base font-semibold text-[#25221e] mb-3">Pengajuan Pencairan (Withdraw)</h2>
-            {withdrawals.length === 0 ? (
-              <p className="text-sm text-[#625f5c]">Belum ada pengajuan pencairan.</p>
-            ) : (
-              <div className="space-y-3">
-                {withdrawals.map((w) => (
-                  <div
-                    key={w.id}
-                    className="rounded-xl border border-[#e4e4e4] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="text-sm">
-                      <p className="font-mono-num font-bold text-[#25221e]">
-                        {formatRupiah(w.amount)} · Kode {w.affiliateCode}
-                      </p>
-                      <p className="text-xs text-[#4a4743]">
-                        {w.bankName} {w.accountNumber} a.n. {w.accountHolder} · Status: <strong>{w.status}</strong>
-                      </p>
-                    </div>
-                    {w.status === 'pending' && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const ref = window.prompt('Nomor referensi transfer (opsional):') || 'TRF-MANUAL';
-                          await apiFetch(`/api/admin/withdrawals/${w.id}/process`, {
-                            method: 'POST',
-                            body: JSON.stringify({ status: 'paid', transferRef: ref }),
-                          });
-                          loadTab('affiliates');
-                        }}
-                        className="btn-primary text-xs min-h-[38px] cursor-pointer"
-                      >
-                        Tandai Lunas
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {!loading && !error && tab === 'affiliates' && <AdminAffiliatesTab onToast={showToast} />}
 
       {/* TAB 7: PENGGUNA & MANAJEMEN ADMIN */}
       {!loading && !error && tab === 'users' && (
