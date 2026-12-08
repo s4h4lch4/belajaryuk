@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { apiFetch, captureReferralFromUrl } from './lib/api';
+import { SiteConfigProvider } from './lib/site-config';
 import { AppShell, type MePayload } from './components/AppShell';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPage } from './pages/AuthPage';
@@ -41,8 +42,9 @@ export function App() {
   );
 
   return (
-    <BrowserRouter>
-      <Routes>
+    <SiteConfigProvider>
+      <BrowserRouter>
+        <Routes>
         <Route path="/" element={<LandingPage me={me} />} />
         <Route path="/auth" element={<AuthPage onRefreshMe={refreshMe} />} />
         <Route path="/reset-password" element={<AuthPage onRefreshMe={refreshMe} />} />
@@ -65,8 +67,9 @@ export function App() {
         <Route path="/admin" element={withShell(<AdminPage me={me} />)} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+        </Routes>
+      </BrowserRouter>
+    </SiteConfigProvider>
   );
 }
 export default App;

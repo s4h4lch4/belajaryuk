@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authClient } from '../lib/auth-client';
 import { apiFetch } from '../lib/api';
+import { useSiteConfig } from '../lib/site-config';
 import {
   IconAlert,
   IconBook,
@@ -55,6 +56,7 @@ export function AppShell({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { config } = useSiteConfig();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
@@ -180,6 +182,18 @@ export function AppShell({
       >
         Langsung ke konten utama
       </a>
+
+      {/* Global Announcement Banner (controlled by Super Admin) */}
+      {config.announcement_enabled === 'true' && config.announcement_text.trim() && (
+        <div className="bg-[#25221e] text-white text-xs sm:text-sm py-2 px-4 text-center">
+          <span className="font-medium">{config.announcement_text}</span>
+          {config.announcement_link.trim() && (
+            <Link to={config.announcement_link.trim()} className="ml-2 underline font-semibold text-[#ffd4c2]">
+              Selengkapnya
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 h-16 border-b border-[#e4e4e4] bg-[#fefdfc]/95 backdrop-blur-sm">

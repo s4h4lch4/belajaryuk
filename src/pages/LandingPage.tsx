@@ -1,11 +1,25 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import type { MePayload } from '../components/AppShell';
+import { useSiteConfig } from '../lib/site-config';
 import { IconBook, IconCards, IconChart, IconTimer } from '../components/Icons';
 
 export function LandingPage({ me }: { me: MePayload | null }) {
+  const { config } = useSiteConfig();
+  const waNumber = config.support_whatsapp.replace(/[^0-9]/g, '');
+
   return (
     <div className="min-h-dvh bg-[#fefdfc] text-[#25221e]">
+      {config.announcement_enabled === 'true' && config.announcement_text.trim() && (
+        <div className="bg-[#25221e] text-white text-xs sm:text-sm py-2.5 px-4 text-center">
+          <span className="font-medium">{config.announcement_text}</span>
+          {config.announcement_link.trim() && (
+            <Link to={config.announcement_link.trim()} className="ml-2 underline font-semibold text-[#ffd4c2]">
+              Selengkapnya
+            </Link>
+          )}
+        </div>
+      )}
       <header className="sticky top-0 z-20 border-b border-[#e4e4e4] bg-[#fefdfc]/95 backdrop-blur-sm">
         <div className="mx-auto max-w-[1160px] h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center">
@@ -55,18 +69,18 @@ export function LandingPage({ me }: { me: MePayload | null }) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             <div className="lg:col-span-7">
               <h1 className="text-[36px] sm:text-[46px] font-bold leading-[1.12] tracking-[-0.025em] text-[#25221e]">
-                Latihan CPNS SKD 2026 yang tenang, terukur, dan fokus lolos Passing Grade.
+                {config.hero_title}
               </h1>
               <p className="mt-5 text-[16px] sm:text-[17px] leading-[1.68] text-[#4a4743] max-w-[58ch]">
-                BelajarYuk menggabungkan simulasi Tryout CAT 110 soal berdurasi 100 menit, ringkasan materi terstruktur, flashcard Spaced Repetition, dan evaluasi sub-topik terlemah dalam satu tempat.
+                {config.hero_subtitle}
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link to={me?.user ? '/cpns/tryout' : '/auth?mode=register'} className="btn-primary">
-                  Mulai Tryout Gratis
+                  {config.hero_cta_primary}
                 </Link>
                 <Link to="/pricing" className="btn-secondary">
-                  Lihat Paket Tryout & Langganan
+                  {config.hero_cta_secondary}
                 </Link>
               </div>
 
@@ -151,10 +165,10 @@ export function LandingPage({ me }: { me: MePayload | null }) {
           <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
             <div className="max-w-2xl">
               <h2 className="text-2xl sm:text-3xl font-bold text-[#25221e]">
-                Empat ruang kerja yang saling terhubung
+                {config.landing_pillars_title}
               </h2>
               <p className="mt-2.5 text-[15.5px] text-[#4a4743] leading-relaxed">
-                Setiap selesai tryout, sistem membaca sub-topik terlemahmu dan langsung mengarahkanmu ke modul materi, deck flashcard, dan bank soal salah yang relevan.
+                {config.landing_pillars_subtitle}
               </p>
             </div>
 
@@ -206,9 +220,9 @@ export function LandingPage({ me }: { me: MePayload | null }) {
         <section className="mx-auto max-w-[1160px] px-4 sm:px-6 py-16">
           <div className="card-surface p-8 sm:p-10 bg-white flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="max-w-xl">
-              <h2 className="text-2xl font-bold text-[#25221e]">Siap ukur kemampuan SKD hari ini?</h2>
+              <h2 className="text-2xl font-bold text-[#25221e]">{config.landing_bottom_cta_title}</h2>
               <p className="mt-2 text-sm text-[#4a4743] leading-relaxed">
-                Buat akun gratis untuk mengakses paket tryout pengantar, materi dasar, dan daftar tunggu program CPNS SKB, PPPK, BUMN, Kedinasan, serta UTBK.
+                {config.landing_bottom_cta_subtitle}
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -225,11 +239,21 @@ export function LandingPage({ me }: { me: MePayload | null }) {
 
       <footer className="border-t border-[#e4e4e4] py-8">
         <div className="mx-auto max-w-[1160px] px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-[#625f5c]">
-          <p className="font-medium text-[#25221e]">BelajarYuk (CPNS SKD 2026)</p>
+          <p className="font-medium text-[#25221e]">{config.footer_brand}</p>
           <div className="flex flex-wrap gap-5">
             <Link to="/hub" className="hover:text-[#25221e]">Program Belajar</Link>
             <Link to="/pricing" className="hover:text-[#25221e]">Paket & Harga</Link>
             <Link to="/affiliate" className="hover:text-[#25221e]">Program Affiliate</Link>
+            {waNumber && (
+              <a
+                href={`https://wa.me/${waNumber}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-[#0f766e] hover:underline"
+              >
+                Bantuan WhatsApp
+              </a>
+            )}
           </div>
         </div>
       </footer>

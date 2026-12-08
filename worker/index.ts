@@ -3,7 +3,9 @@ import { cors } from 'hono/cors';
 import type { Env } from './env';
 import { createAuth, getSessionUser } from './auth';
 import { getDb } from './db';
+import { appSettings } from './db/schema';
 import { getUserAccessSummary } from './lib/helpers';
+import { mergeSiteConfig } from './lib/site-config';
 import { programsRoute } from './routes/programs';
 import { tryoutRoute } from './routes/tryout';
 import { materialsRoute } from './routes/materials';
@@ -93,6 +95,14 @@ app.post('/api/verify-email/resend', async (c) => {
 });
 
 app.get('/api/health', (c) => c.json({ status: 'ok', app: 'BelajarYuk' }));
+
+// Public Site CMS Configuration (safe subset of app_settings)
+app.get('/api/site-config', async (c) => {
+  const db = getDb(c.env.DB);
+  const rows = await db.select().from(appSettings);
+  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return c.json({ config: mergeSiteConfig(map) });
+});
 
 // Feature routes
 app.route('/api/programs', programsRoute);

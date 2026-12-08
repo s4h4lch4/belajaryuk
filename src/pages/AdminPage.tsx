@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { formatDateTimeId, formatRupiah } from '../lib/format';
 import type { MePayload } from '../components/AppShell';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { SvgFrame } from '../components/SvgFrame';
+import { AdminProgramsTab } from '../components/admin/AdminProgramsTab';
+import { SuperAdminSiteCmsTab } from '../components/admin/SuperAdminSiteCmsTab';
 
-type AdminTab = 'overview' | 'orders' | 'pricing' | 'packages' | 'content' | 'affiliates' | 'users';
+type AdminTab = 'overview' | 'orders' | 'pricing' | 'programs' | 'packages' | 'content' | 'affiliates' | 'users' | 'site';
 type OrderFilter = 'all' | 'pending_verification' | 'pending_payment' | 'paid' | 'rejected';
 
 interface QcPreview {
@@ -82,10 +84,15 @@ const ROLE_BADGE: Record<string, { label: string; cls: string }> = {
 };
 
 export function AdminPage({ me }: { me: MePayload | null }) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const isSuperAdmin = me?.user?.role === 'super_admin';
   const isAdmin = me?.user?.role === 'admin' || isSuperAdmin;
 
-  const [tab, setTab] = useState<AdminTab>('overview');
+  const initialTabParam = searchParams.get('tab') as AdminTab | null;
+  const validTabs: AdminTab[] = ['overview', 'orders', 'pricing', 'programs', 'packages', 'content', 'affiliates', 'users', 'site'];
+  const [tab, setTab] = useState<AdminTab>(
+    initialTabParam && validTabs.includes(initialTabParam) ? initialTabParam : 'overview'
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -103,7 +110,9 @@ export function AdminPage({ me }: { me: MePayload | null }) {
 
   // Pricing (Products)
   const [products, setProducts] = useState<ProductItem[]>([]);
-  const [priceDrafts, setPriceDrafts] = useState<Record<string, { price: string; originalPrice: string; name: string }>>({});
+  const [priceDrafts, setPriceDrafts] = useState<
+    Record<string, { price: string; originalPrice: string; name: string; description: string }>
+  >({});
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
 
   // Packages (Bank Soal)
@@ -144,6 +153,11 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       setLoading(false);
       return;
     }
+    if (targetTab === 'programs' || targetTab === 'site') {
+      setLoading(false);
+      setError('');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -156,10 +170,11 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       } else if (targetTab === 'pricing') {
         const res = await apiFetch<{ products: ProductItem[] }>('/api/admin/settings');
         setProducts(res.products);
-        const drafts: Record<string, { price: string; originalPrice: string; name: string }> = {};
+        const drafts: Record<string, { price: string; originalPrice: string; name: string; description: string }> = {};
         for (const p of res.products) {
           drafts[p.id] = {
             name: p.name,
+            description: p.description || '',
             price: String(p.price),
             originalPrice: p.originalPrice ? String(p.originalPrice) : '',
           };
@@ -286,6 +301,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
         method: 'PATCH',
         body: JSON.stringify({
           name: draft.name.trim() || product.name,
+          description: draft.description.trim(),
           price: parsedPrice,
           originalPrice: parsedOriginal,
         }),
@@ -470,11 +486,18 @@ export function AdminPage({ me }: { me: MePayload | null }) {
     { key: 'overview', label: 'Overview' },
     { key: 'orders', label: 'Verifikasi Order', badge: overview?.metrics.pendingVerificationCount || 0 },
     { key: 'pricing', label: 'Harga Paket' },
+    { key: 'programs', label: 'Program Hub' },
     { key: 'packages', label: 'Bank Soal' },
     { key: 'content', label: 'Materi & Flashcard' },
     { key: 'affiliates', label: 'Affiliate' },
     { key: 'users', label: isSuperAdmin ? 'Pengguna & Admin' : 'Pengguna' },
+    ...(isSuperAdmin ? [{ key: 'site' as AdminTab, label: 'Kontrol Situs' }] : []),
   ];
+
+  const handleSwitchTab = (next: AdminTab) => {
+    setTab(next);
+    setSearchParams(next === 'overview' ? {} : { tab: next }, { replace: true });
+  };
 
   const filteredOrders = orders.filter((o) => (orderFilter === 'all' ? true : o.status === orderFilter));
 
@@ -561,7 +584,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
             type="button"
             role="tab"
             aria-selected={tab === item.key}
-            onClick={() => setTab(item.key)}
+            onClick={() => handleSwitchTab(item.key)}
             className={`inline-flex items-center gap-2 min-h-[42px] px-4 rounded-[10px] text-sm font-semibold border transition-colors cursor-pointer ${
               tab === item.key
                 ? 'bg-[#25221e] text-white border-[#25221e]'
@@ -766,14 +789,22 @@ export function AdminPage({ me }: { me: MePayload | null }) {
                     <span className="text-[#4a4743]">Atur Harga Paket</span>
                     <strong className="text-xs text-[#d63826]">Edit Harga</strong>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchTab('programs')}
+                    className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
+                  >
+                    <span className="text-[#4a4743]">Edit Program Hub / Segera Hadir</span>
+                    <strong className="text-xs text-[#0f66ae]">Kelola</strong>
+                  </button>
                   {isSuperAdmin && (
                     <button
                       type="button"
-                      onClick={() => setTab('users')}
+                      onClick={() => handleSwitchTab('site')}
                       className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
                     >
-                      <span className="text-[#4a4743]">Tambah Admin Baru</span>
-                      <strong className="text-xs text-[#0f766e]">Buka Panel</strong>
+                      <span className="text-[#4a4743]">Edit Tampilan & Teks Website</span>
+                      <strong className="text-xs text-[#0f766e]">Kontrol Situs</strong>
                     </button>
                   )}
                 </div>
@@ -955,6 +986,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
             {products.map((p) => {
               const draft = priceDrafts[p.id] || {
                 name: p.name,
+                description: p.description || '',
                 price: String(p.price),
                 originalPrice: p.originalPrice ? String(p.originalPrice) : '',
               };
@@ -998,6 +1030,24 @@ export function AdminPage({ me }: { me: MePayload | null }) {
                           setPriceDrafts((prev) => ({
                             ...prev,
                             [p.id]: { ...draft, name: e.target.value },
+                          }))
+                        }
+                        className="input-field text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor={`prod-desc-${p.id}`} className="block text-xs font-medium text-[#25221e] mb-1">
+                        Deskripsi Singkat
+                      </label>
+                      <input
+                        id={`prod-desc-${p.id}`}
+                        type="text"
+                        value={draft.description}
+                        onChange={(e) =>
+                          setPriceDrafts((prev) => ({
+                            ...prev,
+                            [p.id]: { ...draft, description: e.target.value },
                           }))
                         }
                         className="input-field text-sm"
@@ -1067,6 +1117,12 @@ export function AdminPage({ me }: { me: MePayload | null }) {
           </div>
         </div>
       )}
+
+      {/* TAB 3B: PROGRAM HUB & SEGERA HADIR (ADMIN & SUPER ADMIN) */}
+      {!loading && !error && tab === 'programs' && <AdminProgramsTab onToast={showToast} />}
+
+      {/* TAB 8: KONTROL SITUS (SUPER ADMIN ONLY) */}
+      {!loading && !error && tab === 'site' && isSuperAdmin && <SuperAdminSiteCmsTab onToast={showToast} />}
 
       {/* TAB 4: BANK SOAL JSON UPLOADER + AUTO-QC */}
       {!loading && !error && tab === 'packages' && (

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
+import { useSiteConfig } from '../lib/site-config';
 import type { MePayload } from '../components/AppShell';
 import { ErrorState, LoadingState } from '../components/States';
 
@@ -15,6 +16,8 @@ interface ProgramItem {
 }
 
 export function HubPage({ me }: { me: MePayload | null }) {
+  const { config } = useSiteConfig();
+  const isAdmin = me?.user?.role === 'admin' || me?.user?.role === 'super_admin';
   const [programs, setPrograms] = useState<ProgramItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -67,11 +70,16 @@ export function HubPage({ me }: { me: MePayload | null }) {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-[28px] sm:text-[32px] font-bold text-[#25221e]">BelajarYuk Hub</h1>
-        <p className="mt-1.5 text-[15px] text-[#4a4743]">
-          Pilih program persiapan ujian yang ingin kamu kerjakan. Program lain dapat diikuti daftar tunggunya dengan satu klik.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[28px] sm:text-[32px] font-bold text-[#25221e]">{config.hub_title}</h1>
+          <p className="mt-1.5 text-[15px] text-[#4a4743]">{config.hub_subtitle}</p>
+        </div>
+        {isAdmin && (
+          <Link to="/admin?tab=programs" className="btn-secondary text-xs min-h-[40px] shrink-0">
+            Kelola Daftar Program
+          </Link>
+        )}
       </div>
 
       {loading && <LoadingState label="Memuat katalog program belajar..." />}
@@ -82,7 +90,7 @@ export function HubPage({ me }: { me: MePayload | null }) {
           {/* Active Program Highlight */}
           <section aria-label="Program aktif">
             <h2 className="text-sm font-semibold uppercase tracking-[0.06em] text-[#625f5c] mb-3">
-              Program Aktif Saat Ini
+              {config.hub_active_heading}
             </h2>
             <div className="space-y-4">
               {activePrograms.map((prog) => (
@@ -119,7 +127,7 @@ export function HubPage({ me }: { me: MePayload | null }) {
           {/* Coming Soon Programs + Waitlist */}
           <section aria-label="Program segera hadir">
             <h2 className="text-sm font-semibold uppercase tracking-[0.06em] text-[#625f5c] mb-3">
-              Program Berikutnya (Segera Hadir)
+              {config.hub_upcoming_heading}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {comingSoonPrograms.map((prog) => (

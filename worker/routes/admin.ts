@@ -24,6 +24,7 @@ import { createAuth, getSessionUser } from '../auth';
 import { generateId, isAdminRole, isSuperAdminRole } from '../lib/helpers';
 import { approveOrderById } from '../lib/order-approval';
 import { sendVerificationEmailBrevo } from '../lib/email';
+import { mergeSiteConfig, SITE_CONFIG_KEYS } from '../lib/site-config';
 import {
   validateTryoutPackageJson,
   validateMaterialsJson,
@@ -559,6 +560,10 @@ adminRoute.get('/settings', async (c) => {
 });
 
 adminRoute.post('/settings', async (c) => {
+  const adminUser = c.get('adminUser');
+  if (!isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat mengubah pengaturan sistem & QRIS.' }, 403);
+  }
   const db = getDb(c.env.DB);
   const body = await c.req.json<Record<string, string>>();
   const now = Date.now();
@@ -574,17 +579,32 @@ adminRoute.post('/settings', async (c) => {
 adminRoute.patch('/products/:productId', async (c) => {
   const db = getDb(c.env.DB);
   const productId = c.req.param('productId');
-  const body = await c.req.json<{ price?: number; originalPrice?: number | null; isActive?: boolean; name?: string }>();
+  const body = await c.req.json<{
+    price?: number;
+    originalPrice?: number | null;
+    isActive?: boolean;
+    isHighlighted?: boolean;
+    name?: string;
+    description?: string;
+    features?: string[];
+  }>();
   const updates: Record<string, unknown> = {};
   if (typeof body.price === 'number') updates.price = body.price;
   if (body.originalPrice !== undefined) updates.originalPrice = body.originalPrice;
   if (typeof body.isActive === 'boolean') updates.isActive = body.isActive;
+  if (typeof body.isHighlighted === 'boolean') updates.isHighlighted = body.isHighlighted;
   if (body.name) updates.name = body.name;
+  if (typeof body.description === 'string') updates.description = body.description;
+  if (Array.isArray(body.features)) updates.featuresJson = JSON.stringify(body.features.filter((f) => f.trim().length > 0));
   await db.update(products).set(updates).where(eq(products.id, productId));
   return c.json({ ok: true });
 });
 
 adminRoute.post('/coupons', async (c) => {
+  const adminUser = c.get('adminUser');
+  if (!isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat mengelola kupon promo.' }, 403);
+  }
   const db = getDb(c.env.DB);
   const body = await c.req.json<{ code: string; discountType: 'percent' | 'fixed'; discountValue: number; maxUses?: number | null }>();
   const code = (body.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -605,10 +625,146 @@ adminRoute.post('/coupons', async (c) => {
 });
 
 adminRoute.patch('/coupons/:couponId', async (c) => {
+  const adminUser = c.get('adminUser');
+  if (!isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat mengelola kupon promo.' }, 403);
+  }
   const db = getDb(c.env.DB);
   const couponId = c.req.param('couponId');
   const body = await c.req.json<{ isActive: boolean }>();
   await db.update(coupons).set({ isActive: Boolean(body.isActive) }).where(eq(coupons.id, couponId));
+  return c.json({ ok: true });
+});
+
+adminRoute.delete('/coupons/:couponId', async (c) => {
+  const adminUser = c.get('adminUser');
+  if (!isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat menghapus kupon promo.' }, 403);
+  }
+  const db = getDb(c.env.DB);
+  const couponId = c.req.param('couponId');
+  await db.delete(coupons).where(eq(coupons.id, couponId));
+  return c.json({ ok: true });
+});
+
+// 12. Programs Catalog CRUD (Admin & Super Admin)
+adminRoute.get('/programs', async (c) => {
+  const db = getDb(c.env.DB);
+  const allPrograms = await db.select().from(programs).orderBy(asc(programs.orderIndex));
+  const allWaitlists = await db.select().from(programWaitlists);
+  return c.json({
+    programs: allPrograms.map((p) => ({
+      ...p,
+      waitlistCount: allWaitlists.filter((w) => w.programId === p.id).length,
+    })),
+  });
+});
+
+adminRoute.post('/programs', async (c) => {
+  const db = getDb(c.env.DB);
+  const body = await c.req.json<{
+    title?: string;
+    subtitle?: string;
+    description?: string;
+    status?: 'active' | 'coming_soon';
+    orderIndex?: number;
+  }>();
+  const title = (body.title || '').trim();
+  const subtitle = (body.subtitle || '').trim();
+  const description = (body.description || '').trim();
+  if (title.length < 2) return c.json({ error: 'Judul program minimal 2 karakter.' }, 400);
+
+  const slugBase = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+  const slug = `${slugBase || 'program'}-${Date.now().toString(36).slice(-4)}`;
+  const existing = await db.select().from(programs);
+
+  await db.insert(programs).values({
+    id: generateId('prog'),
+    slug,
+    title,
+    subtitle: subtitle || 'Program Persiapan Ujian',
+    description: description || 'Materi terstruktur, latihan soal, dan simulasi ujian berbasis waktu.',
+    status: body.status === 'active' ? 'active' : 'coming_soon',
+    orderIndex: typeof body.orderIndex === 'number' ? body.orderIndex : existing.length + 1,
+    createdAt: Date.now(),
+  });
+
+  return c.json({ ok: true });
+});
+
+adminRoute.patch('/programs/:programId', async (c) => {
+  const db = getDb(c.env.DB);
+  const programId = c.req.param('programId');
+  const body = await c.req.json<{
+    title?: string;
+    subtitle?: string;
+    description?: string;
+    status?: 'active' | 'coming_soon';
+    orderIndex?: number;
+  }>();
+
+  const updates: Record<string, unknown> = {};
+  if (typeof body.title === 'string' && body.title.trim()) updates.title = body.title.trim();
+  if (typeof body.subtitle === 'string') updates.subtitle = body.subtitle.trim();
+  if (typeof body.description === 'string') updates.description = body.description.trim();
+  if (body.status === 'active' || body.status === 'coming_soon') updates.status = body.status;
+  if (typeof body.orderIndex === 'number' && !Number.isNaN(body.orderIndex)) updates.orderIndex = body.orderIndex;
+
+  await db.update(programs).set(updates).where(eq(programs.id, programId));
+  return c.json({ ok: true });
+});
+
+adminRoute.delete('/programs/:programId', async (c) => {
+  const db = getDb(c.env.DB);
+  const programId = c.req.param('programId');
+  await db.delete(programs).where(eq(programs.id, programId));
+  return c.json({ ok: true });
+});
+
+// 13. Super Admin Full Site CMS Config
+adminRoute.get('/site-config', async (c) => {
+  const adminUser = c.get('adminUser');
+  if (!isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat mengakses Kontrol Situs.' }, 403);
+  }
+  const db = getDb(c.env.DB);
+  const rows = await db.select().from(appSettings);
+  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const allCoupons = await db.select().from(coupons).orderBy(desc(coupons.createdAt));
+  return c.json({
+    config: mergeSiteConfig(map),
+    qris: {
+      merchantName: map.qris_merchant_name || '',
+      staticString: map.qris_static_string || '',
+      webhookSecret: map.qris_webhook_secret || '',
+    },
+    coupons: allCoupons,
+  });
+});
+
+adminRoute.post('/site-config', async (c) => {
+  const adminUser = c.get('adminUser');
+  if (!isSuperAdminRole(adminUser.role)) {
+    return c.json({ error: 'Hanya Super Admin yang dapat mengubah tampilan & konfigurasi situs.' }, 403);
+  }
+  const db = getDb(c.env.DB);
+  const body = await c.req.json<Record<string, string>>();
+  const now = Date.now();
+  for (const key of SITE_CONFIG_KEYS) {
+    if (body[key] !== undefined) {
+      await db
+        .insert(appSettings)
+        .values({ key: `site_${key}`, value: String(body[key]), updatedAt: now })
+        .onConflictDoUpdate({
+          target: appSettings.key,
+          set: { value: String(body[key]), updatedAt: now },
+        });
+    }
+  }
   return c.json({ ok: true });
 });
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiFetch, getSavedReferralCode } from '../lib/api';
+import { useSiteConfig } from '../lib/site-config';
 import { formatRupiah } from '../lib/format';
 import type { MePayload } from '../components/AppShell';
 import { ErrorState, LoadingState } from '../components/States';
@@ -21,6 +22,7 @@ interface ProductItem {
 }
 
 export function PricingPage({ me }: { me: MePayload | null }) {
+  const { config } = useSiteConfig();
   const [searchParams] = useSearchParams();
   const targetPackageId = searchParams.get('pkg') || undefined;
   const navigate = useNavigate();
@@ -79,10 +81,8 @@ export function PricingPage({ me }: { me: MePayload | null }) {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <h1 className="text-[28px] sm:text-[32px] font-bold text-[#25221e]">Paket Tryout & Langganan Belajar</h1>
-          <p className="mt-1.5 text-sm sm:text-[15px] text-[#4a4743]">
-            Pilih beli paket tryout satuan/bundling, langganan materi + flashcard SRS, atau All-in-One Bundle. Pembayaran via QRIS GoPay Merchant dengan kode unik 3 digit tanpa biaya admin tambahan.
-          </p>
+          <h1 className="text-[28px] sm:text-[32px] font-bold text-[#25221e]">{config.pricing_title}</h1>
+          <p className="mt-1.5 text-sm sm:text-[15px] text-[#4a4743]">{config.pricing_subtitle}</p>
         </div>
 
         {me?.user && (
