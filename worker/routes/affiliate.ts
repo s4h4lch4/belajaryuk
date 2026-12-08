@@ -61,9 +61,9 @@ affiliateRoute.get('/me', async (c) => {
     return c.json({
       registered: false,
       minWithdrawal,
-      defaultCommissionRate: Number(settings.affiliate_default_commission_rate || 15),
+      defaultCommissionRate: Number(settings.affiliate_default_commission_rate || 10),
       defaultBuyerDiscountType: settings.affiliate_default_buyer_discount_type || 'percent',
-      defaultBuyerDiscountValue: Number(settings.affiliate_default_buyer_discount_value || 5),
+      defaultBuyerDiscountValue: Number(settings.affiliate_default_buyer_discount_value || 25),
     });
   }
 
@@ -162,9 +162,9 @@ affiliateRoute.post('/register', async (c) => {
     userId: currentUser.id,
     code: cleanCode,
     status: autoApprove ? 'active' : 'pending',
-    commissionRate: Number(settings.affiliate_default_commission_rate || 15),
+    commissionRate: Number(settings.affiliate_default_commission_rate || 10),
     buyerDiscountType: settings.affiliate_default_buyer_discount_type || 'percent',
-    buyerDiscountValue: Number(settings.affiliate_default_buyer_discount_value || 5),
+    buyerDiscountValue: Number(settings.affiliate_default_buyer_discount_value || 25),
     bankName: body.bankName?.trim() || null,
     accountNumber: body.accountNumber?.trim() || null,
     accountHolder: body.accountHolder?.trim() || null,

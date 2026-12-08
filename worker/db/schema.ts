@@ -378,9 +378,9 @@ export const affiliates = sqliteTable('affiliates', {
     .references(() => user.id, { onDelete: 'cascade' }),
   code: text('code').notNull().unique(),
   status: text('status').notNull().default('pending'), // 'pending' | 'active' | 'suspended'
-  commissionRate: integer('commission_rate').notNull().default(15), // percent (e.g. 15 = 15%)
+  commissionRate: integer('commission_rate').notNull().default(10), // percent (e.g. 10 = 10%)
   buyerDiscountType: text('buyer_discount_type').notNull().default('percent'), // 'percent' | 'fixed'
-  buyerDiscountValue: integer('buyer_discount_value').notNull().default(5), // 5% or Rp5000
+  buyerDiscountValue: integer('buyer_discount_value').notNull().default(25), // 25% or Rp5000
   bankName: text('bank_name'),
   accountNumber: text('account_number'),
   accountHolder: text('account_holder'),
