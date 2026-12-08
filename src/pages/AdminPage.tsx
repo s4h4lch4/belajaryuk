@@ -6,9 +6,10 @@ import type { MePayload } from '../components/AppShell';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { SvgFrame } from '../components/SvgFrame';
 import { AdminProgramsTab } from '../components/admin/AdminProgramsTab';
+import { AdminQrisTab } from '../components/admin/AdminQrisTab';
 import { SuperAdminSiteCmsTab } from '../components/admin/SuperAdminSiteCmsTab';
 
-type AdminTab = 'overview' | 'orders' | 'pricing' | 'programs' | 'packages' | 'content' | 'affiliates' | 'users' | 'site';
+type AdminTab = 'overview' | 'orders' | 'qris' | 'pricing' | 'programs' | 'packages' | 'content' | 'affiliates' | 'users' | 'site';
 type OrderFilter = 'all' | 'pending_verification' | 'pending_payment' | 'paid' | 'rejected';
 
 interface QcPreview {
@@ -89,7 +90,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
   const isAdmin = me?.user?.role === 'admin' || isSuperAdmin;
 
   const initialTabParam = searchParams.get('tab') as AdminTab | null;
-  const validTabs: AdminTab[] = ['overview', 'orders', 'pricing', 'programs', 'packages', 'content', 'affiliates', 'users', 'site'];
+  const validTabs: AdminTab[] = ['overview', 'orders', 'qris', 'pricing', 'programs', 'packages', 'content', 'affiliates', 'users', 'site'];
   const [tab, setTab] = useState<AdminTab>(
     initialTabParam && validTabs.includes(initialTabParam) ? initialTabParam : 'overview'
   );
@@ -154,7 +155,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       setLoading(false);
       return;
     }
-    if (targetTab === 'programs' || targetTab === 'site') {
+    if (targetTab === 'programs' || targetTab === 'qris' || targetTab === 'site') {
       setLoading(false);
       setError('');
       return;
@@ -486,6 +487,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
   const tabs: Array<{ key: AdminTab; label: string; badge?: number }> = [
     { key: 'overview', label: 'Overview' },
     { key: 'orders', label: 'Verifikasi Order', badge: overview?.metrics.pendingVerificationCount || 0 },
+    { key: 'qris', label: 'QRIS Dinamis' },
     { key: 'pricing', label: 'Harga Paket' },
     { key: 'programs', label: 'Program Hub' },
     { key: 'packages', label: 'Bank Soal' },
@@ -798,31 +800,26 @@ export function AdminPage({ me }: { me: MePayload | null }) {
                     <span className="text-[#4a4743]">Edit Program Hub / Segera Hadir</span>
                     <strong className="text-xs text-[#0f66ae]">Kelola</strong>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchTab('qris')}
+                    className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
+                  >
+                    <span className="text-[#4a4743]">Ubah QRIS Dinamis & Webhook</span>
+                    <strong className="text-xs text-[#0f766e]">Atur QRIS</strong>
+                  </button>
                   {isSuperAdmin && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCmsSection('banner');
-                          handleSwitchTab('site');
-                        }}
-                        className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
-                      >
-                        <span className="text-[#4a4743]">Edit Tampilan & Teks Website</span>
-                        <strong className="text-xs text-[#0f766e]">Kontrol Situs</strong>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCmsSection('qris');
-                          handleSwitchTab('site');
-                        }}
-                        className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
-                      >
-                        <span className="text-[#4a4743]">Ubah QRIS Dinamis & Webhook</span>
-                        <strong className="text-xs text-[#0f766e]">Atur QRIS</strong>
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCmsSection('banner');
+                        handleSwitchTab('site');
+                      }}
+                      className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
+                    >
+                      <span className="text-[#4a4743]">Edit Tampilan & Teks Website</span>
+                      <strong className="text-xs text-[#0f766e]">Kontrol Situs</strong>
+                    </button>
                   )}
                 </div>
               </div>
@@ -1134,6 +1131,9 @@ export function AdminPage({ me }: { me: MePayload | null }) {
           </div>
         </div>
       )}
+
+      {/* TAB 2B: QRIS DINAMIS & WEBHOOK (ADMIN & SUPER ADMIN) */}
+      {!loading && !error && tab === 'qris' && <AdminQrisTab onToast={showToast} />}
 
       {/* TAB 3B: PROGRAM HUB & SEGERA HADIR (ADMIN & SUPER ADMIN) */}
       {!loading && !error && tab === 'programs' && <AdminProgramsTab onToast={showToast} />}

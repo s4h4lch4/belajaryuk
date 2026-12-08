@@ -560,10 +560,6 @@ adminRoute.get('/settings', async (c) => {
 });
 
 adminRoute.post('/settings', async (c) => {
-  const adminUser = c.get('adminUser');
-  if (!isSuperAdminRole(adminUser.role)) {
-    return c.json({ error: 'Hanya Super Admin yang dapat mengubah pengaturan sistem & QRIS.' }, 403);
-  }
   const db = getDb(c.env.DB);
   const body = await c.req.json<Record<string, string>>();
   const now = Date.now();
