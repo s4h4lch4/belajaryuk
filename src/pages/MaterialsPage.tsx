@@ -115,8 +115,9 @@ export function MaterialsPage({ me }: { me: MePayload | null }) {
   };
 
   useEffect(() => {
+    if (me === null) return;
     loadList();
-  }, [me?.user?.id]);
+  }, [me?.user?.id, me === null]);
 
   // Reset subTopic filter when changing category
   useEffect(() => {
@@ -139,7 +140,15 @@ export function MaterialsPage({ me }: { me: MePayload | null }) {
 
     apiFetch<{ material: MaterialDetail }>(`/api/materials/${selectedSlug}`)
       .then((res) => {
-        if (alive) setActiveDetail(res.material);
+        if (alive) {
+          setActiveDetail(res.material);
+          try {
+            const raw = localStorage.getItem(`by_mat_kp_${res.material.id}`);
+            if (raw) setCheckedPoints(JSON.parse(raw) as Record<number, boolean>);
+          } catch {
+            // ignore storage error
+          }
+        }
       })
       .catch(() => {
         if (alive) setActiveDetail(null);
@@ -365,7 +374,7 @@ export function MaterialsPage({ me }: { me: MePayload | null }) {
                     <div className="mt-6 rounded-xl border border-[#cde7dc] bg-[#ebf5f0]/55 p-4 sm:p-5 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#0f766e]">
-                          Checklist Poin Kunci (Centang jika sudah paham)
+                          Checklist Poin Kunci (Tersimpan Otomatis)
                         </p>
                         <span className="font-mono-num text-xs font-semibold text-[#0f766e]">
                           {checkedCount}/{totalKeyPoints} paham
@@ -381,7 +390,15 @@ export function MaterialsPage({ me }: { me: MePayload | null }) {
                                   type="checkbox"
                                   checked={isChecked}
                                   onChange={() =>
-                                    setCheckedPoints((prev) => ({ ...prev, [i]: !prev[i] }))
+                                    setCheckedPoints((prev) => {
+                                      const next = { ...prev, [i]: !prev[i] };
+                                      try {
+                                        localStorage.setItem(`by_mat_kp_${activeDetail.id}`, JSON.stringify(next));
+                                      } catch {
+                                        // ignore storage error
+                                      }
+                                      return next;
+                                    })
                                   }
                                   className="mt-0.5 h-4 w-4 accent-[#0f766e] shrink-0"
                                 />

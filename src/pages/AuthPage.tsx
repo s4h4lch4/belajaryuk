@@ -5,6 +5,30 @@ import { getSavedReferralCode } from '../lib/api';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
 
+function translateAuthError(rawMessage?: string, status?: number): string {
+  if (status === 429) {
+    return 'Terlalu banyak percobaan. Silakan tunggu 1 menit lalu coba lagi.';
+  }
+  const msg = (rawMessage || '').trim();
+  const lower = msg.toLowerCase();
+  if (lower.includes('invalid email or password') || lower.includes('invalid_email_or_password')) {
+    return 'Email atau kata sandi salah. Periksa kembali lalu coba lagi.';
+  }
+  if (lower.includes('already exists') || lower.includes('user_already_exists')) {
+    return 'Tidak dapat menyelesaikan pendaftaran dengan email tersebut. Jika sudah pernah mendaftar, silakan masuk atau gunakan Lupa Kata Sandi.';
+  }
+  if (lower.includes('too many') || lower.includes('rate limit')) {
+    return 'Terlalu banyak percobaan. Silakan tunggu 1 menit lalu coba lagi.';
+  }
+  if (lower.includes('invalid token') || lower.includes('expired')) {
+    return 'Tautan reset sudah kedaluwarsa atau tidak valid. Silakan minta tautan baru.';
+  }
+  if (lower.includes('password is too short')) {
+    return 'Kata sandi terlalu pendek. Gunakan minimal 6 karakter.';
+  }
+  return msg || 'Terjadi kesalahan saat autentikasi. Silakan coba lagi.';
+}
+
 export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) {
   const [searchParams] = useSearchParams();
   const resetToken = searchParams.get('token') || '';
@@ -106,7 +130,7 @@ export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) 
           ...(savedRef ? { referredByCode: savedRef } : {}),
         } as Parameters<typeof authClient.signUp.email>[0]);
         if (res.error) {
-          throw new Error(res.error.message || 'Gagal mendaftar akun.');
+          throw new Error(translateAuthError(res.error.message, res.error.status));
         }
       } else {
         const res = await authClient.signIn.email({
@@ -114,7 +138,7 @@ export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) 
           password,
         });
         if (res.error) {
-          const msg = res.error.message || 'Email atau kata sandi salah.';
+          const msg = res.error.message || '';
           if (msg.toLowerCase().includes('verified') || res.error.status === 403) {
             setNeedsVerification(true);
             setError(
@@ -122,7 +146,7 @@ export function AuthPage({ onRefreshMe }: { onRefreshMe: () => Promise<void> }) 
             );
             return;
           }
-          throw new Error(msg);
+          throw new Error(translateAuthError(msg, res.error.status));
         }
       }
       await onRefreshMe();

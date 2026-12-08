@@ -108,6 +108,13 @@ materialsRoute.post('/:materialId/progress', async (c) => {
   if (!currentUser) return c.json({ error: 'Silakan login terlebih dahulu.' }, 401);
 
   const materialId = c.req.param('materialId');
+  const [mat] = await db
+    .select({ id: materials.id })
+    .from(materials)
+    .where(eq(materials.id, materialId))
+    .limit(1);
+  if (!mat) return c.json({ error: 'Materi tidak ditemukan.' }, 404);
+
   const body = await c.req.json<{ isCompleted?: boolean; isBookmarked?: boolean }>();
 
   const [existing] = await db

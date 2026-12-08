@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { apiFetch, captureReferralFromUrl } from './lib/api';
 import { SiteConfigProvider } from './lib/site-config';
 import { AppShell, type MePayload } from './components/AppShell';
@@ -17,6 +17,7 @@ import { PricingPage } from './pages/PricingPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { AffiliatePage } from './pages/AffiliatePage';
 import { AdminPage } from './pages/AdminPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 export function App() {
   const [me, setMe] = useState<MePayload | null>(null);
@@ -66,7 +67,7 @@ export function App() {
         <Route path="/affiliate" element={withShell(<AffiliatePage me={me} />)} />
         <Route path="/admin" element={withShell(<AdminPage me={me} />)} />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={withShell(<NotFoundPage />)} />
         </Routes>
       </BrowserRouter>
     </SiteConfigProvider>

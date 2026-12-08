@@ -50,6 +50,7 @@ export function TryoutExamPage() {
   const [answers, setAnswers] = useState<Record<number, { selectedKey: string | null; isFlagged: boolean }>>({});
   const [remainingSeconds, setRemainingSeconds] = useState(6000);
   const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [mobileGridOpen, setMobileGridOpen] = useState(false);
@@ -129,14 +130,22 @@ export function TryoutExamPage() {
     dirtySetRef.current.clear();
     setSaving(true);
     try {
-      await apiFetch(`/api/tryout/attempts/${attemptId}/save`, {
-        method: 'POST',
-        body: JSON.stringify({
-          remainingSeconds: remainingRef.current,
-          answers: payloadAnswers,
-        }),
-      });
+      const res = await apiFetch<{ ok: boolean; remainingSeconds?: number }>(
+        `/api/tryout/attempts/${attemptId}/save`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            remainingSeconds: remainingRef.current,
+            answers: payloadAnswers,
+          }),
+        }
+      );
+      setSaveFailed(false);
+      if (typeof res?.remainingSeconds === 'number') {
+        setRemainingSeconds(res.remainingSeconds);
+      }
     } catch {
+      setSaveFailed(true);
       // Re-mark dirty so next tick retries
       dirtyNumbers.forEach((n) => dirtySetRef.current.add(n));
     } finally {
@@ -316,18 +325,30 @@ export function TryoutExamPage() {
     <div className="min-h-dvh bg-[#fefdfc] flex flex-col">
       {/* Sticky Full-Focus CAT Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[#e4e4e4] bg-white">
-        <div className="mx-auto max-w-[1320px] h-16 px-4 flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="mx-auto max-w-[1320px] h-16 px-3 sm:px-4 flex items-center justify-between gap-2">
+          <div className="hidden sm:block min-w-0">
             <p className="text-xs font-semibold text-[#625f5c] truncate">{exam.package.title}</p>
-            <p className="text-sm font-bold text-[#25221e] font-mono-num">
+            <p className="text-sm font-bold text-[#25221e] font-mono-num whitespace-nowrap">
               Soal {q.number} / {exam.questions.length}
               {saving && <span className="ml-2 text-xs font-normal text-[#625f5c]">Menyimpan...</span>}
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileGridOpen(true)}
+            aria-label={`Pilih nomor soal, aktif soal ${q.number} dari ${exam.questions.length}`}
+            className="sm:hidden btn-secondary px-2.5 text-xs min-h-[40px] shrink-0 whitespace-nowrap"
+          >
+            <IconGrid className="w-4 h-4 shrink-0" />
+            <span className="font-mono-num font-bold">
+              {q.number}/{exam.questions.length}
+            </span>
+          </button>
+
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <div
-              className={`font-mono-num rounded-lg border px-3 py-1.5 text-sm sm:text-base font-bold ${
+              className={`font-mono-num rounded-lg border px-2 sm:px-3 py-1.5 text-xs sm:text-base font-bold whitespace-nowrap shrink-0 ${
                 remainingSeconds <= 300
                   ? 'bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]'
                   : 'bg-[#f9f7f6] border-[#e4e4e4] text-[#25221e]'
@@ -340,7 +361,7 @@ export function TryoutExamPage() {
             <button
               type="button"
               onClick={() => setMobileGridOpen(true)}
-              className="lg:hidden btn-secondary px-3 text-xs min-h-[40px]"
+              className="hidden sm:inline-flex lg:hidden btn-secondary px-3 text-xs min-h-[40px] shrink-0 whitespace-nowrap"
             >
               <IconGrid className="w-4 h-4" />
               <span>Nomor</span>
@@ -352,12 +373,20 @@ export function TryoutExamPage() {
                 syncToServer();
                 setConfirmOpen(true);
               }}
-              className="btn-primary text-sm px-4 min-h-[40px]"
+              className="btn-primary text-xs sm:text-sm px-3 sm:px-4 min-h-[40px] shrink-0 whitespace-nowrap"
             >
               Selesai
             </button>
           </div>
         </div>
+        {saveFailed && (
+          <div
+            role="status"
+            className="bg-[#fdf0e4] border-t border-[#f5d5c6] px-3 py-1.5 text-center text-xs font-medium text-[#9a3412]"
+          >
+            Gagal menyinkronkan ke server (jawaban aman tersimpan lokal). Mencoba menyimpan ulang otomatis...
+          </div>
+        )}
       </header>
 
       {/* Main CAT Split: ~70% Question + ~30% Number Grid */}

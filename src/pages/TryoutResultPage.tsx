@@ -154,11 +154,22 @@ export function TryoutResultPage() {
 
           <div className="rounded-xl border border-[#e4e4e4] p-4 col-span-2 lg:col-span-1 bg-[#ebf5f0]/50">
             <p className="text-xs font-medium text-[#0f766e]">Ranking Paket</p>
-            <p className="mt-1 font-mono-num text-2xl font-bold text-[#0f766e]">
-              #{ranking.rank}
-              <span className="text-sm font-normal text-[#4a4743]"> / {ranking.totalParticipants}</span>
-            </p>
-            <p className="text-xs text-[#0f766e] mt-0.5 font-mono-num">Persentil {ranking.percentile}%</p>
+            {ranking.totalParticipants < 10 ? (
+              <>
+                <p className="mt-1 text-base font-bold text-[#0f766e]">Menunggu Peserta</p>
+                <p className="text-xs text-[#4a4743] mt-0.5">
+                  Butuh min. 10 peserta ({ranking.totalParticipants}/10)
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 font-mono-num text-2xl font-bold text-[#0f766e]">
+                  #{ranking.rank}
+                  <span className="text-sm font-normal text-[#4a4743]"> / {ranking.totalParticipants}</span>
+                </p>
+                <p className="text-xs text-[#0f766e] mt-0.5 font-mono-num">Persentil {ranking.percentile}%</p>
+              </>
+            )}
           </div>
         </div>
       </div>

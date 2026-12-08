@@ -8,6 +8,7 @@ import {
   tryoutAttempts,
   tryoutAnswers,
   userEntitlements,
+  products,
 } from '../db/schema';
 import { getSessionUser } from '../auth';
 import {
@@ -28,16 +29,31 @@ interface ParsedOption {
   score: number;
 }
 
+function computeAuthoritativeRemaining(startedAt: number, durationMinutes: number): number {
+  const durationSec = Math.min(EXAM_DURATION_SECONDS, (durationMinutes || 100) * 60);
+  const elapsedSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  return Math.max(0, durationSec - elapsedSec);
+}
+
 // List all published tryout packages + user access & attempt status
 tryoutRoute.get('/packages', async (c) => {
   const db = getDb(c.env.DB);
   const currentUser = await getSessionUser(c.env, c.req.raw);
 
-  const pkgs = await db
-    .select()
-    .from(tryoutPackages)
-    .where(eq(tryoutPackages.status, 'published'))
-    .orderBy(asc(tryoutPackages.packageNumber));
+  const [pkgs, singlePackProducts] = await Promise.all([
+    db
+      .select()
+      .from(tryoutPackages)
+      .where(eq(tryoutPackages.status, 'published'))
+      .orderBy(asc(tryoutPackages.packageNumber)),
+    db
+      .select({ price: products.price })
+      .from(products)
+      .where(and(eq(products.type, 'tryout_pack'), eq(products.isActive, true)))
+      .orderBy(asc(products.orderIndex))
+      .limit(1),
+  ]);
+  const authoritativeSinglePrice = singlePackProducts[0]?.price;
 
   const access = currentUser
     ? await getUserAccessSummary(db, currentUser.id, currentUser.role)
@@ -74,6 +90,7 @@ tryoutRoute.get('/packages', async (c) => {
 
       return {
         ...pkg,
+        price: pkg.isFree ? 0 : (authoritativeSinglePrice ?? pkg.price),
         unlocked,
         canUnlockWithQuota: !unlocked && (access?.remainingTryoutQuota ?? 0) > 0,
         inProgressAttemptId: inProgress?.id ?? null,
@@ -198,7 +215,17 @@ tryoutRoute.get('/attempts/:attemptId', async (c) => {
     .limit(1);
 
   const qs = await db
-    .select()
+    .select({
+      id: questions.id,
+      number: questions.number,
+      category: questions.category,
+      subTopic: questions.subTopic,
+      difficulty: questions.difficulty,
+      question: questions.question,
+      imageSvg: questions.imageSvg,
+      imageUrl: questions.imageUrl,
+      optionsJson: questions.optionsJson,
+    })
     .from(questions)
     .where(eq(questions.packageId, attempt.packageId))
     .orderBy(asc(questions.number));
@@ -216,8 +243,16 @@ tryoutRoute.get('/attempts/:attemptId', async (c) => {
     };
   }
 
+  const serverRemaining =
+    attempt.status === 'completed'
+      ? 0
+      : computeAuthoritativeRemaining(attempt.startedAt, pkg?.durationMinutes || 100);
+
   return c.json({
-    attempt,
+    attempt: {
+      ...attempt,
+      remainingSeconds: serverRemaining,
+    },
     package: pkg,
     questions: qs.map((q) => {
       const opts = JSON.parse(q.optionsJson) as ParsedOption[];
@@ -258,18 +293,27 @@ tryoutRoute.post('/attempts/:attemptId/save', async (c) => {
   if (!attempt) return c.json({ error: 'Sesi tidak ditemukan.' }, 404);
   if (attempt.status === 'completed') return c.json({ error: 'Tryout sudah selesai.' }, 400);
 
+  const [pkg] = await db
+    .select({ durationMinutes: tryoutPackages.durationMinutes })
+    .from(tryoutPackages)
+    .where(eq(tryoutPackages.id, attempt.packageId))
+    .limit(1);
+
+  const serverRemaining = computeAuthoritativeRemaining(attempt.startedAt, pkg?.durationMinutes || 100);
+  if (serverRemaining <= 0) {
+    return c.json({ error: 'Waktu ujian telah habis. Silakan kumpulkan jawaban.' }, 400);
+  }
+
   const body = await c.req.json<{
     remainingSeconds?: number;
     answers?: Array<{ questionId: string; questionNumber: number; selectedKey: string | null; isFlagged: boolean }>;
   }>();
 
   const now = Date.now();
-  if (typeof body.remainingSeconds === 'number') {
-    await db
-      .update(tryoutAttempts)
-      .set({ remainingSeconds: Math.max(0, Math.min(EXAM_DURATION_SECONDS, Math.floor(body.remainingSeconds))) })
-      .where(eq(tryoutAttempts.id, attemptId));
-  }
+  await db
+    .update(tryoutAttempts)
+    .set({ remainingSeconds: serverRemaining })
+    .where(eq(tryoutAttempts.id, attemptId));
 
   if (Array.isArray(body.answers) && body.answers.length > 0) {
     for (const item of body.answers) {
@@ -297,7 +341,7 @@ tryoutRoute.post('/attempts/:attemptId/save', async (c) => {
     }
   }
 
-  return c.json({ ok: true, savedAt: now });
+  return c.json({ ok: true, savedAt: now, remainingSeconds: serverRemaining });
 });
 
 // Submit & score attempt according to BKN Passing Grade rules

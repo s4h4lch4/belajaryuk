@@ -145,8 +145,9 @@ export function FlashcardsPage({ me }: { me: MePayload | null }) {
   }, []);
 
   useEffect(() => {
+    if (me === null) return;
     loadDecks();
-  }, [me?.user?.id, loadDecks]);
+  }, [me?.user?.id, me === null, loadDecks]);
 
   const startExamSession = useCallback((sourceCards: FlashcardItem[], pool: FlashcardItem[]) => {
     const built = buildQuizQuestions(sourceCards, pool);

@@ -48,8 +48,9 @@ export function TryoutListPage({ me }: { me: MePayload | null }) {
   };
 
   useEffect(() => {
+    if (me === null) return;
     load();
-  }, [me?.user?.id]);
+  }, [me?.user?.id, me === null]);
 
   const handleStart = async (pkg: PackageItem) => {
     if (!me?.user) {

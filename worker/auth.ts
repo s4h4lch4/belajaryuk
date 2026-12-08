@@ -26,6 +26,11 @@ export function createAuth(
     secret: env.BETTER_AUTH_SECRET || 'belajaryuk-dev-secret-please-override-32chars',
     baseURL,
     basePath: '/api/auth',
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 20,
+    },
     database: drizzleAdapter(db, {
       provider: 'sqlite',
       schema: {

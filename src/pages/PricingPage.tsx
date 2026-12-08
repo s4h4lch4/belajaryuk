@@ -164,14 +164,19 @@ export function PricingPage({ me }: { me: MePayload | null }) {
                 <h2 className="mt-2 text-xl font-bold text-[#25221e]">{prod.name}</h2>
                 <p className="mt-1.5 text-sm text-[#4a4743]">{prod.description}</p>
 
-                <div className="mt-4 flex items-baseline gap-2.5">
+                <div className="mt-4 flex flex-wrap items-baseline gap-2.5">
                   <span className="font-mono-num text-2xl sm:text-3xl font-bold text-[#25221e]">
                     {formatRupiah(prod.price)}
                   </span>
                   {prod.originalPrice && prod.originalPrice > prod.price && (
-                    <span className="font-mono-num text-sm text-[#625f5c] line-through">
-                      {formatRupiah(prod.originalPrice)}
-                    </span>
+                    <>
+                      <span className="font-mono-num text-sm text-[#625f5c] line-through">
+                        {formatRupiah(prod.originalPrice)}
+                      </span>
+                      <span className="rounded-full bg-[#ebf5f0] px-2.5 py-0.5 text-xs font-semibold text-[#0f766e] font-mono-num">
+                        Hemat {formatRupiah(prod.originalPrice - prod.price)}
+                      </span>
+                    </>
                   )}
                 </div>
 

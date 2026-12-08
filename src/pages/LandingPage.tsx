@@ -123,8 +123,8 @@ export function LandingPage({ me }: { me: MePayload | null }) {
                       <p className="text-sm font-semibold text-[#9a3412]">TWK (30 Soal)</p>
                       <p className="text-xs text-[#7c2d12]">Nasionalisme, Integritas, Bela Negara, Pilar, Bahasa</p>
                     </div>
-                    <div className="text-right font-mono-num">
-                      <p className="text-xs text-[#9a3412]">PG Min</p>
+                    <div className="text-right font-mono-num shrink-0 whitespace-nowrap">
+                      <p className="text-xs text-[#9a3412] whitespace-nowrap">PG Min</p>
                       <p className="text-base font-bold text-[#9a3412]">65</p>
                     </div>
                   </div>
@@ -134,8 +134,8 @@ export function LandingPage({ me }: { me: MePayload | null }) {
                       <p className="text-sm font-semibold text-[#0f5288]">TIU (35 Soal)</p>
                       <p className="text-xs text-[#0f5288]/85">Verbal, Numerik, dan 8 Soal Figural SVG</p>
                     </div>
-                    <div className="text-right font-mono-num">
-                      <p className="text-xs text-[#0f5288]">PG Min</p>
+                    <div className="text-right font-mono-num shrink-0 whitespace-nowrap">
+                      <p className="text-xs text-[#0f5288] whitespace-nowrap">PG Min</p>
                       <p className="text-base font-bold text-[#0f5288]">80</p>
                     </div>
                   </div>
@@ -145,8 +145,8 @@ export function LandingPage({ me }: { me: MePayload | null }) {
                       <p className="text-sm font-semibold text-[#3f6639]">TKP (45 Soal)</p>
                       <p className="text-xs text-[#3f6639]/90">Pelayanan Publik, Jejaring, Sosbud, TIK, Anti Radikalisme</p>
                     </div>
-                    <div className="text-right font-mono-num">
-                      <p className="text-xs text-[#3f6639]">PG Min</p>
+                    <div className="text-right font-mono-num shrink-0 whitespace-nowrap">
+                      <p className="text-xs text-[#3f6639] whitespace-nowrap">PG Min</p>
                       <p className="text-base font-bold text-[#3f6639]">166</p>
                     </div>
                   </div>

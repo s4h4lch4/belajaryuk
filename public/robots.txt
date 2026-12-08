@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /hub
+Allow: /pricing
+Allow: /cpns/tryout
+Allow: /cpns/materi
+Allow: /cpns/flashcard
+Allow: /affiliate
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /admin
+Disallow: /checkout
+Disallow: /cpns/tryout/exam
+Disallow: /api/
+
+Sitemap: https://belajaryuk.eshads.workers.dev/sitemap.xml

@@ -17,7 +17,74 @@ import { adminRoute } from './routes/admin';
 
 const app = new Hono<{ Bindings: Env }>();
 
+// Lightweight per-isolate rate limiter for auth & email endpoints
+const rateBucket = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(key: string, limit: number, windowMs: number): { allowed: boolean; remaining: number; retryAfterSec: number } {
+  const now = Date.now();
+  const entry = rateBucket.get(key);
+  if (!entry || now >= entry.resetAt) {
+    rateBucket.set(key, { count: 1, resetAt: now + windowMs });
+    if (rateBucket.size > 5000) {
+      for (const [k, v] of rateBucket) {
+        if (now >= v.resetAt) rateBucket.delete(k);
+      }
+    }
+    return { allowed: true, remaining: Math.max(0, limit - 1), retryAfterSec: Math.ceil(windowMs / 1000) };
+  }
+  entry.count += 1;
+  const remaining = Math.max(0, limit - entry.count);
+  const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+  return { allowed: entry.count <= limit, remaining, retryAfterSec };
+}
+
+// Global security headers middleware (HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy)
+app.use('*', async (c, next) => {
+  await next();
+  c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  c.header(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  );
+});
+
 app.use('/api/*', cors({ origin: (origin) => origin || '*', credentials: true }));
+
+// Rate limiting for sensitive auth & email routes
+app.use('/api/auth/*', async (c, next) => {
+  if (c.req.method === 'POST') {
+    const path = new URL(c.req.url).pathname;
+    const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || 'unknown';
+    const isEmailTrigger = path.includes('password') || path.includes('verification');
+    const limit = isEmailTrigger ? 5 : 15;
+    const rl = checkRateLimit(`${ip}:${path}`, limit, 60_000);
+    c.header('X-RateLimit-Limit', String(limit));
+    c.header('X-RateLimit-Remaining', String(rl.remaining));
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.json({ error: 'Terlalu banyak percobaan. Silakan coba lagi dalam 1 menit.' }, 429);
+    }
+  }
+  await next();
+});
+
+app.use('/api/verify-email/resend', async (c, next) => {
+  if (c.req.method === 'POST') {
+    const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || 'unknown';
+    const rl = checkRateLimit(`${ip}:verify-resend`, 3, 60_000);
+    c.header('X-RateLimit-Limit', '3');
+    c.header('X-RateLimit-Remaining', String(rl.remaining));
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSec));
+      return c.json({ error: 'Terlalu banyak permintaan kirim ulang email. Tunggu 1 menit.' }, 429);
+    }
+  }
+  await next();
+});
 
 // Better Auth handler (passes Cloudflare waitUntil so async emails complete reliably)
 app.all('/api/auth/*', async (c) => {
@@ -113,5 +180,10 @@ app.route('/api/progress', progressRoute);
 app.route('/api/commerce', commerceRoute);
 app.route('/api/affiliate', affiliateRoute);
 app.route('/api/admin', adminRoute);
+
+app.onError((err, c) => {
+  console.error('Unhandled worker error:', err);
+  return c.json({ error: 'Terjadi kesalahan pada server. Silakan coba lagi.' }, 500);
+});
 
 export default app;
