@@ -45,6 +45,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<LandingPage me={me} />} />
         <Route path="/auth" element={<AuthPage onRefreshMe={refreshMe} />} />
+        <Route path="/reset-password" element={<AuthPage onRefreshMe={refreshMe} />} />
 
         {/* Full-Focus Exam Mode (no sidebar shell) */}
         <Route path="/cpns/tryout/exam/:attemptId" element={<TryoutExamPage />} />
