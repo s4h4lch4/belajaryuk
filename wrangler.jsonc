@@ -21,5 +21,11 @@
     "APP_NAME": "BelajarYuk",
     "APP_URL": "https://belajaryuk.eshads.workers.dev",
     "BETTER_AUTH_URL": "https://belajaryuk.eshads.workers.dev"
+  },
+  "observability": {
+    "logs": {
+      "enabled": false,
+      "invocation_logs": true
+    }
   }
 }
