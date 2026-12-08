@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import jsQR from 'jsqr';
 import { apiFetch } from '../../lib/api';
+import { useSiteConfig } from '../../lib/site-config';
 import { ErrorState, LoadingState } from '../States';
 
 export function AdminQrisTab({
@@ -8,6 +9,7 @@ export function AdminQrisTab({
 }: {
   onToast: (kind: 'success' | 'error', text: string) => void;
 }) {
+  const { refreshSiteConfig } = useSiteConfig();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -15,6 +17,8 @@ export function AdminQrisTab({
   const [merchantName, setMerchantName] = useState('');
   const [staticString, setStaticString] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
+  const [supportTelegram, setSupportTelegram] = useState('@sahalcha123');
+  const [supportWhatsapp, setSupportWhatsapp] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -24,6 +28,10 @@ export function AdminQrisTab({
       setMerchantName(res.settings.qris_merchant_name || '');
       setStaticString(res.settings.qris_static_string || '');
       setWebhookSecret(res.settings.qris_webhook_secret || '');
+      setSupportTelegram(
+        res.settings.site_support_telegram !== undefined ? res.settings.site_support_telegram : '@sahalcha123'
+      );
+      setSupportWhatsapp(res.settings.site_support_whatsapp || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat konfigurasi QRIS.');
     } finally {
@@ -79,9 +87,12 @@ export function AdminQrisTab({
           qris_merchant_name: merchantName.trim(),
           qris_static_string: staticString.trim(),
           qris_webhook_secret: webhookSecret.trim(),
+          site_support_telegram: supportTelegram.trim(),
+          site_support_whatsapp: supportWhatsapp.trim(),
         }),
       });
-      onToast('success', 'Konfigurasi QRIS Dinamis & Webhook berhasil disimpan.');
+      await refreshSiteConfig();
+      onToast('success', 'Konfigurasi QRIS Dinamis & Kontak Admin berhasil disimpan.');
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi QRIS.');
     } finally {
@@ -159,8 +170,46 @@ export function AdminQrisTab({
         </p>
       </div>
 
+      <div className="pt-4 border-t border-[#e4e4e4] space-y-3">
+        <div>
+          <h3 className="text-sm font-bold text-[#25221e]">Kontak Admin di Halaman Checkout</h3>
+          <p className="text-xs text-[#625f5c] mt-0.5">
+            Tampil pada halaman pembayaran QRIS agar peserta bisa langsung menghubungi Admin untuk konfirmasi verifikasi manual.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="qris-tab-tg" className="block text-xs font-medium text-[#25221e] mb-1">
+              Username Telegram Admin
+            </label>
+            <input
+              id="qris-tab-tg"
+              type="text"
+              value={supportTelegram}
+              onChange={(e) => setSupportTelegram(e.target.value)}
+              placeholder="@sahalcha123"
+              className="input-field text-sm font-mono-num"
+            />
+          </div>
+          <div>
+            <label htmlFor="qris-tab-wa" className="block text-xs font-medium text-[#25221e] mb-1">
+              Nomor WhatsApp Admin (Opsional, format 628...)
+            </label>
+            <input
+              id="qris-tab-wa"
+              type="text"
+              value={supportWhatsapp}
+              onChange={(e) => setSupportWhatsapp(e.target.value)}
+              placeholder="6281234567890"
+              className="input-field text-sm font-mono-num"
+            />
+          </div>
+        </div>
+      </div>
+
       <button type="submit" disabled={saving} className="btn-primary text-sm min-h-[42px] px-5 cursor-pointer">
-        {saving ? 'Menyimpan...' : 'Simpan Konfigurasi QRIS'}
+        {saving ? 'Menyimpan...' : 'Simpan Konfigurasi QRIS & Kontak'}
       </button>
     </form>
   );

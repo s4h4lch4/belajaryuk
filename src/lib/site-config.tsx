@@ -20,6 +20,7 @@ export interface SiteConfig {
   pricing_title: string;
   pricing_subtitle: string;
   footer_brand: string;
+  support_telegram: string;
   support_whatsapp: string;
   support_email: string;
 }
@@ -48,6 +49,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   pricing_subtitle:
     'Pilih beli paket tryout satuan/bundling, langganan materi + flashcard SRS, atau All-in-One Bundle. Pembayaran via QRIS Dinamis dengan kode unik 3 digit tanpa biaya admin tambahan.',
   footer_brand: 'BelajarYuk (CPNS SKD 2026)',
+  support_telegram: '@sahalcha123',
   support_whatsapp: '',
   support_email: 'adminbelajaryuk@gmail.com',
 };

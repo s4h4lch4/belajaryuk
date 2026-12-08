@@ -247,7 +247,7 @@ export function SuperAdminSiteCmsTab({
 
           <div className="pt-4 border-t border-[#e4e4e4] space-y-3">
             <h3 className="text-sm font-bold text-[#25221e]">Footer & Kontak Bantuan</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="cms-footer-brand" className="block text-xs font-medium text-[#25221e] mb-1">
                   Teks Brand Footer
@@ -258,6 +258,19 @@ export function SuperAdminSiteCmsTab({
                   value={form.footer_brand}
                   onChange={(e) => setForm((prev) => ({ ...prev, footer_brand: e.target.value }))}
                   className="input-field text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="cms-tg" className="block text-xs font-medium text-[#25221e] mb-1">
+                  Username Telegram Admin (Checkout)
+                </label>
+                <input
+                  id="cms-tg"
+                  type="text"
+                  value={form.support_telegram}
+                  onChange={(e) => setForm((prev) => ({ ...prev, support_telegram: e.target.value }))}
+                  placeholder="@sahalcha123"
+                  className="input-field text-sm font-mono-num"
                 />
               </div>
               <div>

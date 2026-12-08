@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { apiFetch } from '../lib/api';
+import { useSiteConfig } from '../lib/site-config';
 import { formatDateTimeId, formatRupiah } from '../lib/format';
 import type { MePayload } from '../components/AppShell';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
@@ -72,6 +73,7 @@ function getPurchasedDestination(productType?: string): { path: string; label: s
 export function CheckoutPage({ me, onRefreshMe }: { me: MePayload | null; onRefreshMe: () => Promise<void> }) {
   const { orderId } = useParams<{ orderId?: string }>();
   const navigate = useNavigate();
+  const { config } = useSiteConfig();
   const [orders, setOrders] = useState<OrderDetail[]>([]);
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [qris, setQris] = useState<{ merchantName: string; dynamicPayload: string | null } | null>(null);
@@ -79,6 +81,7 @@ export function CheckoutPage({ me, onRefreshMe }: { me: MePayload | null; onRefr
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedConfirm, setCopiedConfirm] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState('');
   const [showManualFallback, setShowManualFallback] = useState(false);
@@ -366,6 +369,64 @@ export function CheckoutPage({ me, onRefreshMe }: { me: MePayload | null; onRefr
               </p>
             )}
           </div>
+
+          {/* Contact Admin for Manual Verification */}
+          {order.status !== 'paid' && (() => {
+            const tgClean = (config.support_telegram || '').trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//i, '');
+            const waClean = (config.support_whatsapp || '').replace(/[^0-9]/g, '');
+            const confirmText = `Halo Admin BelajarYuk, saya sudah melakukan pembayaran QRIS.\nKode Order: ${order.orderCode}\nPaket: ${order.productName}\nNominal: ${formatRupiah(order.finalAmount)}\nEmail Akun: ${me.user?.email || '-'}\nMohon bantuannya untuk verifikasi ya.`;
+
+            const handleCopyConfirm = () => {
+              navigator.clipboard.writeText(confirmText);
+              setCopiedConfirm(true);
+              setTimeout(() => setCopiedConfirm(false), 2500);
+            };
+
+            return (
+              <div className="card-surface p-5 bg-[#fff6f0]/65 border-[#f2d0be] space-y-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#9a3412]">
+                    Konfirmasi Pembayaran ke Admin
+                  </p>
+                  <p className="mt-1 text-xs text-[#4a4743] leading-relaxed">
+                    Sudah transfer QRIS? Kirim bukti transfer dan kode order{' '}
+                    <strong className="font-mono-num text-[#25221e]">{order.orderCode}</strong> ke Admin agar paketmu segera diaktifkan secara manual.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  {tgClean && (
+                    <a
+                      href={`https://t.me/${tgClean}?text=${encodeURIComponent(confirmText)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-primary flex-1 text-xs min-h-[42px]"
+                    >
+                      Chat Telegram (@{tgClean})
+                    </a>
+                  )}
+                  {waClean && (
+                    <a
+                      href={`https://wa.me/${waClean}?text=${encodeURIComponent(confirmText)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-dark flex-1 text-xs min-h-[42px]"
+                    >
+                      Chat WhatsApp Admin
+                    </a>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyConfirm}
+                  className="btn-secondary w-full text-xs min-h-[38px] cursor-pointer"
+                >
+                  {copiedConfirm ? 'Pesan Konfirmasi Disalin' : 'Salin Format Pesan Konfirmasi'}
+                </button>
+              </div>
+            );
+          })()}
 
           {order.status !== 'paid' && (
             <div className="card-surface p-5 bg-white space-y-3">
