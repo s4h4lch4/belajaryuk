@@ -93,6 +93,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
   const [tab, setTab] = useState<AdminTab>(
     initialTabParam && validTabs.includes(initialTabParam) ? initialTabParam : 'overview'
   );
+  const [cmsSection, setCmsSection] = useState<'banner' | 'landing' | 'pages' | 'coupons' | 'qris'>('banner');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -798,14 +799,30 @@ export function AdminPage({ me }: { me: MePayload | null }) {
                     <strong className="text-xs text-[#0f66ae]">Kelola</strong>
                   </button>
                   {isSuperAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleSwitchTab('site')}
-                      className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
-                    >
-                      <span className="text-[#4a4743]">Edit Tampilan & Teks Website</span>
-                      <strong className="text-xs text-[#0f766e]">Kontrol Situs</strong>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCmsSection('banner');
+                          handleSwitchTab('site');
+                        }}
+                        className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
+                      >
+                        <span className="text-[#4a4743]">Edit Tampilan & Teks Website</span>
+                        <strong className="text-xs text-[#0f766e]">Kontrol Situs</strong>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCmsSection('qris');
+                          handleSwitchTab('site');
+                        }}
+                        className="w-full py-2.5 flex items-center justify-between text-sm hover:text-[#d63826] transition-colors cursor-pointer"
+                      >
+                        <span className="text-[#4a4743]">Ubah QRIS Dinamis & Webhook</span>
+                        <strong className="text-xs text-[#0f766e]">Atur QRIS</strong>
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -1122,7 +1139,9 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       {!loading && !error && tab === 'programs' && <AdminProgramsTab onToast={showToast} />}
 
       {/* TAB 8: KONTROL SITUS (SUPER ADMIN ONLY) */}
-      {!loading && !error && tab === 'site' && isSuperAdmin && <SuperAdminSiteCmsTab onToast={showToast} />}
+      {!loading && !error && tab === 'site' && isSuperAdmin && (
+        <SuperAdminSiteCmsTab onToast={showToast} initialSection={cmsSection} />
+      )}
 
       {/* TAB 4: BANK SOAL JSON UPLOADER + AUTO-QC */}
       {!loading && !error && tab === 'packages' && (

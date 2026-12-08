@@ -19,11 +19,17 @@ interface CouponItem {
 
 export function SuperAdminSiteCmsTab({
   onToast,
+  initialSection = 'banner',
 }: {
   onToast: (kind: 'success' | 'error', text: string) => void;
+  initialSection?: CmsSection;
 }) {
   const { refreshSiteConfig } = useSiteConfig();
-  const [section, setSection] = useState<CmsSection>('banner');
+  const [section, setSection] = useState<CmsSection>(initialSection);
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
