@@ -97,14 +97,15 @@ export async function approveOrderById(
     });
   } else if (prod.type === 'all_in_one') {
     const expiresAt = now + (prod.durationDays || 180) * 24 * 60 * 60 * 1000;
+    const isAllTryouts = prod.packageQuota === 0 || prod.packageQuota >= 35;
     await db.insert(userEntitlements).values([
       {
         id: generateId('ent'),
         userId: order.userId,
         orderId: order.id,
-        entitlementType: 'all_tryouts',
+        entitlementType: isAllTryouts ? 'all_tryouts' : 'tryout_quota',
         packageId: null,
-        remainingQuota: 0,
+        remainingQuota: isAllTryouts ? 0 : prod.packageQuota,
         expiresAt: null,
         createdAt: now,
       },

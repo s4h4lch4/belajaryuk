@@ -572,6 +572,57 @@ adminRoute.post('/settings', async (c) => {
   return c.json({ ok: true });
 });
 
+adminRoute.post('/products', async (c) => {
+  const db = getDb(c.env.DB);
+  const body = await c.req.json<{
+    name?: string;
+    description?: string;
+    type?: 'tryout_pack' | 'tryout_bundle' | 'membership' | 'all_in_one';
+    price?: number;
+    originalPrice?: number | null;
+    packageQuota?: number;
+    durationDays?: number;
+    features?: string[];
+    isHighlighted?: boolean;
+    isActive?: boolean;
+    orderIndex?: number;
+  }>();
+
+  const name = (body.name || '').trim();
+  if (name.length < 2) return c.json({ error: 'Nama paket minimal 2 karakter.' }, 400);
+  const validTypes = ['tryout_pack', 'tryout_bundle', 'membership', 'all_in_one'] as const;
+  const type = body.type && validTypes.includes(body.type) ? body.type : 'tryout_bundle';
+  const price = Number(body.price ?? 0);
+  if (Number.isNaN(price) || price < 0) return c.json({ error: 'Harga paket tidak valid.' }, 400);
+
+  const slugBase = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+  const slug = `${slugBase || 'paket'}-${Date.now().toString(36).slice(-4)}`;
+  const existing = await db.select().from(products);
+
+  await db.insert(products).values({
+    id: generateId('prod'),
+    slug,
+    name,
+    description: (body.description || '').trim() || 'Paket belajar persiapan CPNS SKD 2026.',
+    type,
+    price,
+    originalPrice: body.originalPrice && Number(body.originalPrice) > 0 ? Number(body.originalPrice) : null,
+    packageQuota: Math.max(0, Number(body.packageQuota ?? 0)),
+    durationDays: Math.max(0, Number(body.durationDays ?? 0)),
+    featuresJson: JSON.stringify((body.features || []).map((f) => f.trim()).filter(Boolean)),
+    isActive: body.isActive !== false,
+    isHighlighted: Boolean(body.isHighlighted),
+    orderIndex: typeof body.orderIndex === 'number' ? body.orderIndex : existing.length + 1,
+    createdAt: Date.now(),
+  });
+
+  return c.json({ ok: true });
+});
+
 adminRoute.patch('/products/:productId', async (c) => {
   const db = getDb(c.env.DB);
   const productId = c.req.param('productId');
@@ -582,6 +633,10 @@ adminRoute.patch('/products/:productId', async (c) => {
     isHighlighted?: boolean;
     name?: string;
     description?: string;
+    type?: 'tryout_pack' | 'tryout_bundle' | 'membership' | 'all_in_one';
+    packageQuota?: number;
+    durationDays?: number;
+    orderIndex?: number;
     features?: string[];
   }>();
   const updates: Record<string, unknown> = {};
@@ -591,8 +646,42 @@ adminRoute.patch('/products/:productId', async (c) => {
   if (typeof body.isHighlighted === 'boolean') updates.isHighlighted = body.isHighlighted;
   if (body.name) updates.name = body.name;
   if (typeof body.description === 'string') updates.description = body.description;
-  if (Array.isArray(body.features)) updates.featuresJson = JSON.stringify(body.features.filter((f) => f.trim().length > 0));
+  if (body.type && ['tryout_pack', 'tryout_bundle', 'membership', 'all_in_one'].includes(body.type)) {
+    updates.type = body.type;
+  }
+  if (typeof body.packageQuota === 'number' && !Number.isNaN(body.packageQuota)) {
+    updates.packageQuota = Math.max(0, body.packageQuota);
+  }
+  if (typeof body.durationDays === 'number' && !Number.isNaN(body.durationDays)) {
+    updates.durationDays = Math.max(0, body.durationDays);
+  }
+  if (typeof body.orderIndex === 'number' && !Number.isNaN(body.orderIndex)) {
+    updates.orderIndex = body.orderIndex;
+  }
+  if (Array.isArray(body.features)) {
+    updates.featuresJson = JSON.stringify(body.features.map((f) => f.trim()).filter(Boolean));
+  }
   await db.update(products).set(updates).where(eq(products.id, productId));
+  return c.json({ ok: true });
+});
+
+adminRoute.delete('/products/:productId', async (c) => {
+  const db = getDb(c.env.DB);
+  const productId = c.req.param('productId');
+  const existingOrders = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.productId, productId))
+    .limit(1);
+
+  if (existingOrders.length > 0) {
+    return c.json(
+      { error: 'Paket ini sudah memiliki riwayat transaksi. Nonaktifkan saja agar riwayat order tetap aman.' },
+      400
+    );
+  }
+
+  await db.delete(products).where(eq(products.id, productId));
   return c.json({ ok: true });
 });
 

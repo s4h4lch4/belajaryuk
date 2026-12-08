@@ -6,6 +6,7 @@ import type { MePayload } from '../components/AppShell';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { SvgFrame } from '../components/SvgFrame';
 import { AdminProgramsTab } from '../components/admin/AdminProgramsTab';
+import { AdminPricingTab } from '../components/admin/AdminPricingTab';
 import { AdminQrisTab } from '../components/admin/AdminQrisTab';
 import { SuperAdminSiteCmsTab } from '../components/admin/SuperAdminSiteCmsTab';
 
@@ -46,19 +47,6 @@ interface OverviewPayload {
   metrics: Record<string, number>;
   waitlistByProgram: Array<{ programId: string; title: string; count: number }>;
   recentOrders: RecentOrder[];
-}
-
-interface ProductItem {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  type: string;
-  price: number;
-  originalPrice: number | null;
-  packageQuota: number;
-  durationDays: number;
-  isActive: boolean;
 }
 
 interface UserItem {
@@ -110,13 +98,6 @@ export function AdminPage({ me }: { me: MePayload | null }) {
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('all');
   const [orderBusyId, setOrderBusyId] = useState<string | null>(null);
 
-  // Pricing (Products)
-  const [products, setProducts] = useState<ProductItem[]>([]);
-  const [priceDrafts, setPriceDrafts] = useState<
-    Record<string, { price: string; originalPrice: string; name: string; description: string }>
-  >({});
-  const [savingProductId, setSavingProductId] = useState<string | null>(null);
-
   // Packages (Bank Soal)
   const [packages, setPackages] = useState<Array<Record<string, any>>>([]);
   const [pkgPayload, setPkgPayload] = useState<unknown>(null);
@@ -155,7 +136,7 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       setLoading(false);
       return;
     }
-    if (targetTab === 'programs' || targetTab === 'qris' || targetTab === 'site') {
+    if (targetTab === 'programs' || targetTab === 'pricing' || targetTab === 'qris' || targetTab === 'site') {
       setLoading(false);
       setError('');
       return;
@@ -169,19 +150,6 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       } else if (targetTab === 'orders') {
         const res = await apiFetch<{ orders: Array<Record<string, any>> }>('/api/admin/orders');
         setOrders(res.orders);
-      } else if (targetTab === 'pricing') {
-        const res = await apiFetch<{ products: ProductItem[] }>('/api/admin/settings');
-        setProducts(res.products);
-        const drafts: Record<string, { price: string; originalPrice: string; name: string; description: string }> = {};
-        for (const p of res.products) {
-          drafts[p.id] = {
-            name: p.name,
-            description: p.description || '',
-            price: String(p.price),
-            originalPrice: p.originalPrice ? String(p.originalPrice) : '',
-          };
-        }
-        setPriceDrafts(drafts);
       } else if (targetTab === 'packages') {
         const res = await apiFetch<{ packages: Array<Record<string, any>> }>('/api/admin/packages');
         setPackages(res.packages);
@@ -280,56 +248,6 @@ export function AdminPage({ me }: { me: MePayload | null }) {
       });
     } finally {
       setTestEmailBusy(false);
-    }
-  };
-
-  // Save product price
-  const handleSaveProduct = async (product: ProductItem) => {
-    const draft = priceDrafts[product.id];
-    if (!draft) return;
-    const parsedPrice = Number(draft.price);
-    const parsedOriginal = draft.originalPrice.trim() ? Number(draft.originalPrice) : null;
-    if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
-      showToast('error', 'Harga paket harus berupa angka yang valid.');
-      return;
-    }
-    if (parsedOriginal !== null && (Number.isNaN(parsedOriginal) || parsedOriginal < 0)) {
-      showToast('error', 'Harga coret harus berupa angka yang valid atau dikosongkan.');
-      return;
-    }
-    setSavingProductId(product.id);
-    try {
-      await apiFetch(`/api/admin/products/${product.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          name: draft.name.trim() || product.name,
-          description: draft.description.trim(),
-          price: parsedPrice,
-          originalPrice: parsedOriginal,
-        }),
-      });
-      showToast('success', `Harga paket "${draft.name.trim() || product.name}" berhasil diperbarui.`);
-      await loadTab('pricing');
-    } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Gagal memperbarui harga paket.');
-    } finally {
-      setSavingProductId(null);
-    }
-  };
-
-  const handleToggleProductActive = async (product: ProductItem) => {
-    setSavingProductId(product.id);
-    try {
-      await apiFetch(`/api/admin/products/${product.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ isActive: !product.isActive }),
-      });
-      showToast('success', `Status paket "${product.name}" diperbarui.`);
-      await loadTab('pricing');
-    } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Gagal mengubah status paket.');
-    } finally {
-      setSavingProductId(null);
     }
   };
 
@@ -986,151 +904,8 @@ export function AdminPage({ me }: { me: MePayload | null }) {
         </div>
       )}
 
-      {/* TAB 3: EDIT HARGA PAKET */}
-      {!loading && !error && tab === 'pricing' && (
-        <div className="space-y-4">
-          <div className="card-surface p-5 bg-white">
-            <h2 className="text-base font-bold text-[#25221e]">Kelola Harga Paket & Langganan</h2>
-            <p className="mt-1 text-xs text-[#625f5c]">
-              Perubahan harga langsung berlaku di halaman Paket & Harga dan checkout QRIS Dinamis.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {products.map((p) => {
-              const draft = priceDrafts[p.id] || {
-                name: p.name,
-                description: p.description || '',
-                price: String(p.price),
-                originalPrice: p.originalPrice ? String(p.originalPrice) : '',
-              };
-              const isBusy = savingProductId === p.id;
-              return (
-                <div
-                  key={p.id}
-                  className={`card-surface p-5 bg-white space-y-4 ${!p.isActive ? 'opacity-70' : ''}`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="rounded-full bg-[#f9f7f6] border border-[#e4e4e4] px-2.5 py-0.5 text-[11px] font-semibold text-[#4a4743]">
-                        {p.type}
-                      </span>
-                      <p className="mt-1.5 text-xs text-[#625f5c]">{p.description}</p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleToggleProductActive(p)}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold border shrink-0 cursor-pointer ${
-                        p.isActive
-                          ? 'bg-[#ebf5f0] text-[#0f766e] border-[#cde7dc]'
-                          : 'bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]'
-                      }`}
-                    >
-                      {p.isActive ? 'Aktif' : 'Nonaktif'}
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div>
-                      <label htmlFor={`prod-name-${p.id}`} className="block text-xs font-medium text-[#25221e] mb-1">
-                        Nama Paket
-                      </label>
-                      <input
-                        id={`prod-name-${p.id}`}
-                        type="text"
-                        value={draft.name}
-                        onChange={(e) =>
-                          setPriceDrafts((prev) => ({
-                            ...prev,
-                            [p.id]: { ...draft, name: e.target.value },
-                          }))
-                        }
-                        className="input-field text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor={`prod-desc-${p.id}`} className="block text-xs font-medium text-[#25221e] mb-1">
-                        Deskripsi Singkat
-                      </label>
-                      <input
-                        id={`prod-desc-${p.id}`}
-                        type="text"
-                        value={draft.description}
-                        onChange={(e) =>
-                          setPriceDrafts((prev) => ({
-                            ...prev,
-                            [p.id]: { ...draft, description: e.target.value },
-                          }))
-                        }
-                        className="input-field text-sm"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label htmlFor={`prod-price-${p.id}`} className="block text-xs font-medium text-[#25221e] mb-1">
-                          Harga Jual (Rp)
-                        </label>
-                        <input
-                          id={`prod-price-${p.id}`}
-                          type="number"
-                          min={0}
-                          step={1000}
-                          value={draft.price}
-                          onChange={(e) =>
-                            setPriceDrafts((prev) => ({
-                              ...prev,
-                              [p.id]: { ...draft, price: e.target.value },
-                            }))
-                          }
-                          className="input-field text-sm font-mono-num"
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor={`prod-orig-${p.id}`} className="block text-xs font-medium text-[#25221e] mb-1">
-                          Harga Coret (Opsional)
-                        </label>
-                        <input
-                          id={`prod-orig-${p.id}`}
-                          type="number"
-                          min={0}
-                          step={1000}
-                          placeholder="Kosongkan jika tidak ada"
-                          value={draft.originalPrice}
-                          onChange={(e) =>
-                            setPriceDrafts((prev) => ({
-                              ...prev,
-                              [p.id]: { ...draft, originalPrice: e.target.value },
-                            }))
-                          }
-                          className="input-field text-sm font-mono-num"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-[#f0efef]">
-                    <span className="text-xs text-[#625f5c]">
-                      Saat ini: <strong className="font-mono-num text-[#25221e]">{formatRupiah(p.price)}</strong>
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleSaveProduct(p)}
-                      className="btn-primary text-xs min-h-[40px] px-4 cursor-pointer"
-                    >
-                      {isBusy ? 'Menyimpan...' : 'Simpan Harga'}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {/* TAB 3: KELOLA HARGA PAKET, LANGGANAN & HAK AKSES */}
+      {!loading && !error && tab === 'pricing' && <AdminPricingTab onToast={showToast} />}
 
       {/* TAB 2B: QRIS DINAMIS & WEBHOOK (ADMIN & SUPER ADMIN) */}
       {!loading && !error && tab === 'qris' && <AdminQrisTab onToast={showToast} />}
